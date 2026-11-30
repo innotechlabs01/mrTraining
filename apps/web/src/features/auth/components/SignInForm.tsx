@@ -9,6 +9,11 @@ import { useSignIn, useClerk } from '@clerk/nextjs';
 import { cn } from '@/lib/utils';
 import { ErrorState } from './ErrorState';
 import { translateClerkError } from '../clerk-errors';
+import {
+  signInEmailSchema,
+  signInPasswordSchema,
+  signInCodeSchema,
+} from '@/lib/validators/auth';
 
 interface SignInFormProps {
   onSuccess?: () => void;
@@ -67,8 +72,6 @@ export function SignInForm({
     }
   }, [isLoaded, signIn]);
 
-  const validateEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-
   const handleOAuth = async (strategy: 'oauth_google' | 'oauth_apple') => {
     if (!isLoaded || !signIn) return;
     try {
@@ -84,8 +87,9 @@ export function SignInForm({
 
   const handleEmailSubmit = async () => {
     if (!isLoaded || !signIn) return;
-    if (!validateEmail(email)) {
-      setError('Please enter a valid email address');
+    const parsed = signInEmailSchema.safeParse({ email });
+    if (!parsed.success) {
+      setError(parsed.error.errors[0]?.message ?? 'Correo inválido.');
       return;
     }
 
@@ -128,8 +132,9 @@ export function SignInForm({
 
   const handlePasswordSubmit = async () => {
     if (!isLoaded || !signIn || !setActive) return;
-    if (!password) {
-      setError('Ingresa tu contraseña.');
+    const parsed = signInPasswordSchema.safeParse({ password });
+    if (!parsed.success) {
+      setError(parsed.error.errors[0]?.message ?? 'Contraseña inválida.');
       return;
     }
 
@@ -178,6 +183,11 @@ export function SignInForm({
 
   const handleCodeSubmit = async () => {
     if (!isLoaded || !signIn || !setActive) return;
+    const parsed = signInCodeSchema.safeParse({ code });
+    if (!parsed.success) {
+      setError(parsed.error.errors[0]?.message ?? 'Código inválido.');
+      return;
+    }
 
     setIsLoading(true);
     setError('');
@@ -288,7 +298,7 @@ export function SignInForm({
         <div className="flex flex-col gap-3">
           <button
             onClick={() => handleOAuth('oauth_google')}
-            className="flex h-11 w-full items-center justify-center gap-3 rounded-md border border-surface-6 bg-white text-body-sm font-medium text-text-primary transition-colors hover:bg-surface-2"
+            className="flex h-11 w-full items-center justify-center gap-3 rounded-md border border-surface-6 bg-white text-body-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-100"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
@@ -301,7 +311,7 @@ export function SignInForm({
 
           <button
             onClick={() => handleOAuth('oauth_apple')}
-            className="flex h-11 w-full items-center justify-center gap-3 rounded-md border border-surface-6 bg-white text-body-sm font-medium text-text-primary transition-colors hover:bg-surface-2"
+            className="flex h-11 w-full items-center justify-center gap-3 rounded-md border border-surface-6 bg-white text-body-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-100"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
               <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
@@ -314,7 +324,7 @@ export function SignInForm({
               <div className="w-full border-t border-surface-6" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2 text-text-secondary">Or continue with email</span>
+              <span className="bg-surface-0 px-2 text-text-secondary">Or continue with email</span>
             </div>
           </div>
         </div>
@@ -332,8 +342,12 @@ export function SignInForm({
             className="flex flex-col gap-4"
           >
             <div className="relative">
+              <label htmlFor="email" className="sr-only">
+                Correo electrónico
+              </label>
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-secondary" />
               <input
+                id="email"
                 type="email"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(''); }}
@@ -400,8 +414,12 @@ export function SignInForm({
             </button>
 
             <div className="relative">
+              <label htmlFor="password" className="sr-only">
+                Contraseña
+              </label>
               <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-secondary" />
               <input
+                id="password"
                 type="password"
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setError(''); }}
@@ -479,8 +497,12 @@ export function SignInForm({
             </div>
 
             <div className="relative">
+              <label htmlFor="code" className="sr-only">
+                Código de verificación
+              </label>
               <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-secondary" />
               <input
+                id="code"
                 type="text"
                 value={code}
                 onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
@@ -528,10 +550,13 @@ export function SignInForm({
         )}
       </AnimatePresence>
 
-      <div className="text-center text-body-sm text-text-secondary">
-        Don&apos;t have an account?{' '}
-        <Link href={signUpHref} className="text-brand-primary font-semibold transition-colors duration-200 hover:text-brand-primary-hover">
-          Sign up
+      <div className="text-center text-body-sm text-text-secondary pt-2 border-t border-surface-6/50">
+        ¿Primera vez en MR Training?{' '}
+        <Link
+          href={signUpHref || '/sign-up?trial=true'}
+          className="text-brand-primary font-semibold transition-colors duration-200 hover:text-brand-primary-hover"
+        >
+          Empieza tu prueba gratis de 7 días
         </Link>
       </div>
     </div>

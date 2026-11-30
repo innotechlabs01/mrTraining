@@ -11,47 +11,55 @@ permissions:
 
 env:
   GCP_REGION: us-central1
-  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REPOSITORY: mr-training
   SERVICE: mr-training-api-qa
-  IMAGE: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/api:${{ github.sha }}
 
 jobs:
-  migrate:
-    name: Run database migrations (QA)
+  deploy:
+    name: Deploy API to Cloud Run (QA)
     runs-on: ubuntu-latest
     environment: qa
-    needs: []
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.0"
-          check-latest: true
+          go-version: '1.25'
+          cache: true
+          cache-dependency-path: apps/api/go.sum
 
-      - name: Verify pending migrations (dry-run, no changes)
+      - name: Compute deploy coordinates
+        run: |
+          PROJECT_ID="${{ secrets.GCP_PROJECT_ID }}"
+          if [ -z "$PROJECT_ID" ]; then
+            echo "❌ Secret GCP_PROJECT_ID is not configured" >&2
+            exit 1
+          fi
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${PROJECT_ID}/${{ env.REPOSITORY }}/api:${{ github.sha }}"
+          echo "PROJECT_ID=${PROJECT_ID}" >> "$GITHUB_ENV"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+
+      # --- Migraciones PostgreSQL QA (Supabase) ------------------------
+      - name: Run QA PostgreSQL migrations
         working-directory: apps/api
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_QA }}
+          APP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD_QA }}
         run: |
-          go run ./cmd/migrate/main.go -dir migrations/postgres -dry-run
-
-      - name: Apply pending migrations
-        working-directory: apps/api
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_QA }}
-        run: |
-          go run ./cmd/migrate/main.go -dir migrations/postgres
-
-  deploy:
-    name: Deploy API to Cloud Run (QA)
-    runs-on: ubuntu-latest
-    environment: qa
-    needs: [migrate]
-    steps:
-      - uses: actions/checkout@v4
+          if [ -z "$DATABASE_URL" ]; then
+            echo "⚠️  DATABASE_URL no configurado, saltando migraciones QA"
+            exit 0
+          fi
+          if [[ "$DATABASE_URL" == *"@db."*".supabase.co"* ]]; then
+            echo "❌ DATABASE_URL_QA apunta al host directo IPv6-only (db.*.supabase.co), que falla en GitHub Actions y Cloud Run." >&2
+            echo "   Actualiza el secret DATABASE_URL_QA al IPv4 Session Pooler:" >&2
+            echo "   postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-us-east-2.pooler.supabase.com:5432/postgres?sslmode=require" >&2
+            exit 1
+          fi
+          bash ../../scripts/sync-migrations.sh --ci
+          ../../scripts/ensure-app-role.sh
+          go run ./cmd/migrate -dir migrations/postgres
 
       # --- WIF: autenticación sin claves JSON -------------------------
       - id: auth
@@ -72,25 +80,98 @@ jobs:
         run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev
 
       # --- Build y push de imagen inmutable (SHA del commit) ----------
+      - name: Read release version
+        id: release
+        run: |
+          RELEASE_VERSION="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{2}-[0-9]{2}-[0-9]{4}$/\1/p' CHANGELOG.md | head -n 1)"
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "❌ No release section found in CHANGELOG.md" >&2
+            exit 1
+          fi
+          echo "version=${RELEASE_VERSION}" >> "$GITHUB_OUTPUT"
+
       - name: Build and push API image
         working-directory: apps/api
         run: |
-          docker build -t "${IMAGE}" .
+          docker build --build-arg APP_VERSION="${{ steps.release.outputs.version }}" -t "${IMAGE}" .
           docker push "${IMAGE}"
-          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
 
       # --- Despliegue a Cloud Run QA -----------------------------------
-      # Usamos --set-env-vars con GitHub Secrets (gratis, sin Secret Manager de GCP).
-      # Máximo 0 secretos de Secret Manager = $0 gastos.
+      # Usa Google Secret Manager (--set-secrets) con el SA cloud-run-api + Infisical remoto (https://secrets.innotechlabssas.lat).
       - name: Deploy Cloud Run service
+        env:
+          CLERK_JWKS_URL_QA: ${{ secrets.CLERK_JWKS_URL_QA }}
+          WEB_APP_URL_QA: ${{ secrets.WEB_APP_URL_QA }}
+          INFISICAL_BASE_URL_QA: ${{ secrets.INFISICAL_BASE_URL_QA }}
+          INFISICAL_CLIENT_ID_QA: ${{ secrets.INFISICAL_CLIENT_ID_QA }}
+          INFISICAL_CLIENT_SECRET_QA: ${{ secrets.INFISICAL_CLIENT_SECRET_QA }}
+          INFISICAL_PROJECT_ID_QA: ${{ secrets.INFISICAL_PROJECT_ID_QA }}
         run: |
+          INFISICAL_URL="${INFISICAL_BASE_URL_QA:-https://secrets.innotechlabssas.lat}"
+          INFISICAL_URL="${INFISICAL_URL%/}"
+          INFISICAL_ON="false"
+          if [ -n "$INFISICAL_URL" ] && [ -n "$INFISICAL_CLIENT_ID_QA" ] && [ -n "$INFISICAL_CLIENT_SECRET_QA" ] && [ -n "$INFISICAL_PROJECT_ID_QA" ]; then
+            case "$INFISICAL_URL" in
+              http://localhost*|https://localhost*|http://127.0.0.1*|https://127.0.0.1*)
+                echo "⚠️  INFISICAL_BASE_URL_QA apunta a localhost; se usa https://secrets.innotechlabssas.lat."
+                INFISICAL_URL="https://secrets.innotechlabssas.lat"
+                ;;
+            esac
+            if curl -sf --max-time 5 "${INFISICAL_URL}/api/status" >/dev/null 2>&1; then
+              echo "✅ Infisical remoto (${INFISICAL_URL}) disponible."
+              INFISICAL_ON="true"
+            else
+              echo "⚠️  Infisical remoto (${INFISICAL_URL}) no responde (ej. 502 / túnel cerrado); Cloud Run usará directamente Google Secret Manager (--set-secrets)."
+              INFISICAL_ON="false"
+            fi
+          fi
+
+          ENV_VARS="APP_ENV=qa,APP_PORT=8080,LOG_LEVEL=info,WOMPI_ENV=sandbox"
+          ENV_VARS="${ENV_VARS},INFISICAL_ENABLED=${INFISICAL_ON}"
+          ENV_VARS="${ENV_VARS},INFISICAL_ENVIRONMENT=qa"
+          ENV_VARS="${ENV_VARS},INFISICAL_SECRET_PATH=/api"
+          if [ "$INFISICAL_ON" = "true" ]; then
+            ENV_VARS="${ENV_VARS},INFISICAL_BASE_URL=${INFISICAL_URL}"
+            ENV_VARS="${ENV_VARS},INFISICAL_CLIENT_ID=${INFISICAL_CLIENT_ID_QA}"
+            ENV_VARS="${ENV_VARS},INFISICAL_CLIENT_SECRET=${INFISICAL_CLIENT_SECRET_QA}"
+            ENV_VARS="${ENV_VARS},INFISICAL_PROJECT_ID=${INFISICAL_PROJECT_ID_QA}"
+          fi
+          if [ -n "$CLERK_JWKS_URL_QA" ]; then ENV_VARS="${ENV_VARS},CLERK_JWKS_URL=${CLERK_JWKS_URL_QA}"; fi
+          if [ -n "$WEB_APP_URL_QA" ]; then
+            case "$WEB_APP_URL_QA" in
+              http://*|https://*) ENV_VARS="${ENV_VARS},WEB_APP_URL=${WEB_APP_URL_QA}" ;;
+              *) ENV_VARS="${ENV_VARS},WEB_APP_URL=https://${WEB_APP_URL_QA}" ;;
+            esac
+          fi
+
+          SECRETS="DATABASE_URL=DATABASE_URL_QA:latest"
+          SECRETS="${SECRETS},CLERK_PUBLISHABLE_KEY=CLERK_PUBLISHABLE_KEY_QA:latest"
+          SECRETS="${SECRETS},CLERK_SECRET_KEY=CLERK_SECRET_KEY_QA:latest"
+          SECRETS="${SECRETS},CLERK_WEBHOOK_SECRET=CLERK_WEBHOOK_SECRET_QA:latest"
+          SECRETS="${SECRETS},WOMPI_PRIVATE_KEY=WOMPI_PRIVATE_KEY_QA:latest"
+          SECRETS="${SECRETS},WOMPI_INTEGRITY_SECRET=WOMPI_INTEGRITY_SECRET_QA:latest"
+          SECRETS="${SECRETS},WOMPI_EVENTS_SECRET=WOMPI_EVENTS_SECRET_QA:latest"
+          SECRETS="${SECRETS},WOMPI_WEBHOOK_URL=WOMPI_WEBHOOK_URL_QA:latest"
+          SECRETS="${SECRETS},APP_URL=APP_URL_QA:latest"
+          SECRETS="${SECRETS},ERROR_WEBHOOK_DISCOR=ERROR_WEBHOOK_DISCOR_QA:latest"
+          SECRETS="${SECRETS},REDIS_URL=REDIS_URL_QA:latest"
+          SECRETS="${SECRETS},PLATFORM_SUPER_ADMIN_CLERK_ID=PLATFORM_SUPER_ADMIN_CLERK_ID_QA:latest"
+          SECRETS="${SECRETS},CORS_ORIGINS=CORS_ORIGINS_QA:latest"
+          for r2_key in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT; do
+            if gcloud secrets describe "${r2_key}_QA" --project="${{ env.PROJECT_ID }}" >/dev/null 2>&1; then
+              SECRETS="${SECRETS},${r2_key}=${r2_key}_QA:latest"
+            fi
+          done
+
           gcloud run deploy ${{ env.SERVICE }} \
             --image "${IMAGE}" \
             --region "${{ env.GCP_REGION }}" \
             --platform managed \
+            --service-account "cloud-run-api@${{ env.PROJECT_ID }}.iam.gserviceaccount.com" \
             --allow-unauthenticated \
             --port 8080 \
-            --set-env-vars="APP_ENV=qa,APP_PORT=8080,LOG_LEVEL=info,CORS_ORIGINS=${{ secrets.CORS_ORIGINS_QA }},DATABASE_URL=${{ secrets.DATABASE_URL_QA }},CLERK_SECRET_KEY=${{ secrets.CLERK_SECRET_KEY_QA }},CLERK_PUBLISHABLE_KEY=${{ secrets.CLERK_PUBLISHABLE_KEY_QA }},CLERK_JWKS_URL=${{ secrets.CLERK_JWKS_URL_QA }},CLERK_WEBHOOK_SECRET=${{ secrets.CLERK_WEBHOOK_SECRET_QA }},WOMPI_PRIVATE_KEY=${{ secrets.WOMPI_PRIVATE_KEY_QA }},WOMPI_INTEGRITY_SECRET=${{ secrets.WOMPI_INTEGRITY_SECRET_QA }},WOMPI_EVENTS_SECRET=${{ secrets.WOMPI_EVENTS_SECRET_QA }},WOMPI_ENV=sandbox,WOMPI_WEBHOOK_URL=https://${{ env.SERVICE }}-${{ env.GCP_REGION }}.run.app/webhooks/wompi,APP_URL=https://${{ env.SERVICE }}-${{ env.GCP_REGION }}.run.app,WEB_APP_URL=https://${{ secrets.WEB_APP_URL_QA }}" \
+            --set-env-vars="${ENV_VARS}" \
+            --set-secrets="${SECRETS}" \
             --min-instances=1 \
             --max-instances=5
 
@@ -118,5 +199,5 @@ jobs:
           echo "  Proyecto: ${{ env.PROJECT_ID }}"
           echo "  Puerto: 8080"
           echo "  Autenticación: WIF (sin claves JSON)"
-          echo "  Secret Manager: 0 secretos (sin gastos)"
+          echo "  Secret Manager: configurado (--set-secrets)"
           echo "============================================================"

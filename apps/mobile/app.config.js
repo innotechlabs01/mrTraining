@@ -1,27 +1,112 @@
 /** @type {import('expo/config').ExpoConfig} */
+const ANDROID_PACKAGES = {
+  development: 'com.innotechlabssas.mrtraining.dev',
+  qa: 'com.innotechlabssas.mrtraining.qa',
+  production: 'com.innotechlabssas.mrtraining',
+};
+const ARM64_ONLY_VARIANTS = new Set(['qa', 'preview']);
+const INTERNAL_BUILD_ARCHS = ['arm64-v8a'];
+const QA_ANDROID_PACKAGE = ANDROID_PACKAGES.qa;
+const QA_ANDROID_GOOGLE_SERVICE_FILE = './google-services.qa.json';
+const QA_IOS_BUNDLE_IDENTIFIER = 'com.innotechlabssas.mrtraining.qa';
+const QA_IOS_GOOGLE_SERVICE_FILE = './GoogleService-Info.qa.plist';
+const BUILD_PROPERTIES_PLUGIN = 'expo-build-properties';
+const FIREBASE_APP_PLUGIN = '@react-native-firebase/app';
+const FIREBASE_CRASHLYTICS_PLUGIN = '@react-native-firebase/crashlytics';
+const FIREBASE_PERFORMANCE_PLUGIN = '@react-native-firebase/perf';
+
+function withBuildProperties(plugins, appVariant, firebaseMonitoringEnabled) {
+  const limitArchs = ARM64_ONLY_VARIANTS.has(appVariant);
+  if (!limitArchs && !firebaseMonitoringEnabled) {
+    return plugins;
+  }
+
+  return (plugins ?? []).map((plugin) => {
+    if (!Array.isArray(plugin) || plugin[0] !== BUILD_PROPERTIES_PLUGIN) {
+      return plugin;
+    }
+
+    const [, props] = plugin;
+    return [
+      BUILD_PROPERTIES_PLUGIN,
+      {
+        ...props,
+        ...(limitArchs
+          ? {
+              android: {
+                ...props?.android,
+                buildArchs: INTERNAL_BUILD_ARCHS,
+              },
+            }
+          : {}),
+        ...(firebaseMonitoringEnabled
+          ? {
+              ios: {
+                ...props?.ios,
+                useFrameworks: 'dynamic',
+              },
+            }
+          : {}),
+      },
+    ];
+  });
+}
+
 module.exports = ({ config }) => {
-  // app.json es la base; lo extendemos con valores de entorno
+  const appVariant = process.env.APP_VARIANT || 'development';
+  const androidPackage =
+    process.env.ANDROID_PACKAGE ||
+    ANDROID_PACKAGES[appVariant] ||
+    config.android?.package;
+  const iosBundleIdentifier =
+    process.env.IOS_BUNDLE_IDENTIFIER ||
+    (appVariant === 'qa' ? QA_IOS_BUNDLE_IDENTIFIER : config.ios?.bundleIdentifier);
+  const firebaseMonitoringEnabled =
+    androidPackage === QA_ANDROID_PACKAGE && iosBundleIdentifier === QA_IOS_BUNDLE_IDENTIFIER;
+  const plugins = [
+    ...withBuildProperties(config.plugins, appVariant, firebaseMonitoringEnabled),
+    ...(firebaseMonitoringEnabled
+      ? [FIREBASE_APP_PLUGIN, FIREBASE_CRASHLYTICS_PLUGIN, FIREBASE_PERFORMANCE_PLUGIN]
+      : []),
+  ];
+
+  const iosConfig = {
+    ...config.ios,
+    bundleIdentifier: iosBundleIdentifier,
+  };
+  if (iosBundleIdentifier === QA_IOS_BUNDLE_IDENTIFIER) {
+    iosConfig.googleServicesFile = QA_IOS_GOOGLE_SERVICE_FILE;
+  }
+
+  const androidConfig = {
+    ...config.android,
+    package: androidPackage,
+  };
+  if (firebaseMonitoringEnabled) {
+    androidConfig.googleServicesFile = QA_ANDROID_GOOGLE_SERVICE_FILE;
+  }
+
+  // app.json es la base; lo extendemos con valores de entorno preservando fallbacks
   return {
     ...config,
-    // Sobreescribimos/inyectamos extra desde variables de entorno
+    plugins,
     extra: {
       ...config.extra,
-      clerkPublishableKey: process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY,
-      apiBaseUrl: process.env.EXPO_PUBLIC_GO_API_URL, // apunta a Go API (no Vercel)
-      goApiUrl: process.env.EXPO_PUBLIC_GO_API_URL,
+      clerkPublishableKey:
+        process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || config.extra?.clerkPublishableKey,
+      apiBaseUrl: process.env.EXPO_PUBLIC_GO_API_URL || config.extra?.apiBaseUrl,
+      goApiUrl: process.env.EXPO_PUBLIC_GO_API_URL || config.extra?.goApiUrl,
+      webAppUrl:
+        process.env.EXPO_PUBLIC_WEB_URL ||
+        config.extra?.webAppUrl ||
+        'https://mr-training.vercel.app',
       eas: config.extra?.eas,
+      appVariant,
+      crashlyticsEnabled: firebaseMonitoringEnabled,
+      performanceMonitoringEnabled: firebaseMonitoringEnabled,
     },
-    // iOS bundle identifier dinámico por entorno
-    ios: {
-      ...config.ios,
-      bundleIdentifier: process.env.IOS_BUNDLE_IDENTIFIER || config.ios?.bundleIdentifier,
-    },
-    // Android package dinámico por entorno
-    android: {
-      ...config.android,
-      package: process.env.ANDROID_PACKAGE || config.android?.package,
-    },
-    // Runtime version / updates para OTA
+    ios: iosConfig,
+    android: androidConfig,
     runtimeVersion: config.runtimeVersion,
     updates: config.updates,
   };

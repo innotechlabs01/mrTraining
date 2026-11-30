@@ -5,24 +5,119 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.0.4] - 29-11-2026
 
 ### Added
+- [mo] T-043: verificación QA protegida para crashes Crashlytics inducidos por ADB, con resolución de confianza del binario ADB y evidencia privada atómica; sin suprimir crashes genuinos — @frg (PR #68)
+
+## [0.0.3] - 26-11-2026
+
+### Added
+- [mo] T-043: Firebase Performance Monitoring limitado a QA en Android e iOS (plugin `@react-native-firebase/perf`, colección automática habilitada y tests de configuración) — @frg (PR #67)
+- [in] Versionado unificado de release: `CHANGELOG.md` es la fuente de versión/fecha (`dd-mm-YYYY`), validado por CI en PRs a QA y sincronizado en mobile (Expo/package), web (package/health) y API Go — @frg (PR #67)
+- [mo] T-042: Firebase Crashlytics limitado a QA en Android e iOS (plugins RNFB, configs versionadas, init runtime guarded y tests), con CI/CD mobile en Node 24 y override de `@grpc/grpc-js` parcheado — @frg (PR #67)
+
+---
+
+## [0.0.2] - 25-11-2026
+
+### Added
+- Ajustamos el flujo de QA mobile, para que se pueda desplegar una nueva versión de la app en cualquier momento
+- [db] Migración `439_workout_template_exercises_and_child_tables_rls.sql`: agrega política RLS `policy_workout_template_exercises_tenant_isolation` y grants `mr_training_app` en `workout_template_exercises` (sincronizada en Local + Supabase QA) — @frg (PR pending)
+- [in] T-041a: `.githooks/pre-commit` sincroniza y aplica migraciones en PostgreSQL local y Supabase QA en cada commit (`REQUIRE_LOCAL_DB=1`), auto-stagea los SQL sincronizados y `make install-hooks` activa `core.hooksPath=.githooks` — @frg (PR #61)
+- [db] Fix migración `438_coach_payout_accounts_and_public_event_registrations.sql`: comparación `e.is_public::text IN ('1', 'true', 't')` compatible con `INTEGER` y `BOOLEAN` (resuelve `SQLSTATE 42883` en `cd-qa.yml`) — @frg (PR pending)
+- [fe] Fix `/coach/ally`: normalización de respuestas en sobre `{ data }` con `toArray` para evitar `TypeError: e.map is not a function` — @frg (PR pending)
+- [db] T-038a: Migración `438_coach_payout_accounts_and_public_event_registrations.sql` con tablas `coach_payout_accounts` y `public_event_registrations` (RLS + grants `mr_training_app`) — @dev-backend-3 (PR #59)
+- [be] T-038a: Endpoints `GET/PUT /api/v1/coach/payout-account` (cuenta bancaria del coach), `GET /public/events/:id`, `POST /public/events/:id/register` (inscripción pública sin login con rate-limit) y `GET /api/v1/events/:id/public-registrations` — @dev-backend-3 (PR #59)
+- [fe] T-038b: Formulario **Cuenta bancaria para pagos** en `/coach/earnings`, inscripción pública sin login en `/event/[id]`, contraste de botones Google/Apple en `/sign-in` y typo corregido en `/onboarding/coach` — @dev-front-3 (PR #59)
+- [be] T-037a: Corregidos HTTP 500 en `POST /api/v1/exercises` (`is_custom` integer + RLS `withTx`), `POST /api/v1/workout-templates` (reuso de `*sql.Tx` RLS + `reps_min`/`reps_max` non-null), `POST /api/v1/products` (`is_shop` integer + `GREATEST`), soporte snake_case/camelCase en `POST /api/v1/plans` y fallback de auth `?token=`/`__session` para SSE `earnings-live` — @dev-backend-2 (PR pending)
+- [fe] T-037b: Página real **Mi Membresía** (`/coach/plan`) con estado, historial y botón Wompi + enlace en `CoachSidebar`; corregido JSX literal en `/coach/earnings`, modal scrollable y manejo real de errores en `/coach/ventas`, TRM y payload snake_case en `/coach/planes`, Hero personalizado en `/coach/landing-canvas` y prefijos `/api/v1/` en `/coach/ally` — @dev-front-2 (PR pending)
+- [se] T-036a: Cerrado account takeover en `POST /public/checkouts/:id/verify` (entorno Wompi solo por config servidor, validación de referencia/monto/moneda con soporte USD→COP en sandbox, email solo desde `co.Email`, bloqueo de `sign_in_token` para super-admin), eliminado bypass `"checkout:"` en `assertPaymentApproved`, y rate-limit + sanitización 500 en `/webhooks/errors` — @dev-backend (PR pending)
+- [fe] T-036b: Corregido redirect `checkout_url` en `/api/coach/subscription/checkout`, estandarizados `GO_API_URL` + `Cache-Control: private, no-store` + `encodeURIComponent` en BFFs autenticados, `/api/athlete/progress/summary` conectado al Go API y eliminado `env` cliente en `/payment/success` — @dev-front (PR pending)
+- [mo] T-036c: Mapeos explícitos `/athlete/membership/status` y `/plans` (longest-first) + limpieza de `:id` muertos en `GO_API_PATH_MAP`, y variables QA en `eas.json` — @dev-react-native (PR pending)
+- [in] T-036d: Endurecidos `cd-qa.yml`, `cd-mobile-qa.yml` (gate `typecheck` + `test`) y `ci-qa.yml` (`go vet ./...`) — @dev-backend (PR pending)
+- [mo] Corregido `owner` en `apps/mobile/app.json` (`innotechlabssass-team`) para coincidir con `projectId` `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` y endurecido el polling/descarga de APK en `cd-mobile-qa.yml` con `eas-cli build:view --json` — @frg (PR pending)
+- [mo] Actualizado `extra.eas.projectId` y `updates.url` en `apps/mobile/app.json` a `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` para alinear con `EXPO_TOKEN` en QA — @frg (PR #56)
+- [fe] Sincronizado el periodo de prueba a 7 días gratis en `PlansSection` y `CoachLayout` (banner y bloqueo al vencer) — @frg (PR #56)
+- [be] Sincronizado `StartTrial` a 7 días por defecto en `apps/api` — @frg (PR #56)
+- [fe] Fixes QA coach dashboard: límite de tamaño de equipo según `max_athletes` del plan en `CoachOnboarding` (+ redirect a `/coach`), ocultada pestaña duplicada `Agenda` en `/coach/workouts`, corregidos `NaN` en `/coach/earnings` y modal responsive con scroll interno en `/coach/ventas` (`ProductDialog`) — @frg (PR pending)
+- [fe] Fix `/payment/success`: llama siempre a `/verify` cuando hay `transaction_id` (incluso con sesión activa) para confirmar con Wompi antes de `/claim`, y CTA de landing redirige al coach a `/coach` — @frg (PR pending)
+- [in] Fix `cd-mobile-qa.yml`: imprime salida real de `eas-cli build` antes de fallar y agrega `--no-wait --json` para generar APK QA — @frg (PR #53)
+- [fe] Banner de periodo de prueba de 5 días con botón "Pagar membresía" y bloqueo del panel del coach al expirar los 5 días sin pago (`CoachLayout`), más badge/CTA de 5 días gratis por plan en `PlansSection` — @frg (PR #53)
+- [be] Trial de plataforma para coaches ajustado a 5 días por defecto según el plan seleccionado (`StartTrial`) — @frg (PR #53)
+- [be] Fix flujo checkout Wompi QA: `fetchWompiTransaction` respeta `WOMPI_ENV=sandbox`, `HandleVerify` marca `pending_checkouts` como `paid`, `assertPaymentApproved` acepta referencias de Payment Links, `EnsureUser` usa default de `is_active`, y normalización de `/` final en `CORS_ORIGINS` y `WEB_APP_URL` — @frg (PR pending)
+- [fe] Componentes compartidos de error boundary, not-found y loading para todas las rutas de la web — @frg (PR pending)
+- [fe] Esquemas de validación Zod para formularios de auth (sign-in, sign-up, verificación de código) — @frg (PR pending)
+- [fe] Labels explícitos en inputs de formularios de auth (accesibilidad y claridad UX) — @frg (PR pending)
+- [fe] sitemap.xml y robots.txt generados dinámicamente; metadata Open Graph, Twitter y alternates de idioma en root layout — @frg (PR pending)
+- [fix(web)] Contraste WCAG AA: --text-tertiary y --text-muted corregidos en dark y light mode (erano 3.5:1, ahora ≥4.5:1) — @frg (PR pending)
+- [in] Calidad verificada: `tsc --noEmit` limpio, `next lint` sin errores, `next build` exitoso, 268 tests Jest pasando (incluye flujos críticos de login y registro) — @frg (PR pending)
+- [fe] Error boundaries personalizados por route group (dashboard, auth, marketing, payment, event, invite, meet, locale, short, uiux) con diseño y copy específicos por sección — @frg (PR pending)
+- [fix(web)] Contraste WCAG AA corregido componente por componente: `text-[#6B7280]` (3.5:1) → `text-[#9CA3AF]` (6.2:1) en 36 archivos; `text-text-muted` y `text-muted-foreground` → `text-text-secondary` — @frg (PR pending)
+- [feat(web)] Error, not-found and loading pages for marketing and locale routes — @frg (PR pending)
+- [be] Endpoint `POST /public/checkouts/:id/verify` para verificar transacciones Wompi (`PENDING`, `DECLINED`, `APPROVED`) y emitir `sign_in_token` de Clerk — @frg (PR pending)
+- [fe] Ruta pública `/payment/success` con polling automático, manejo de rechazo Wompi y auto-login transparente con Clerk ticket — @frg (PR pending)
+- [db] Migración `431_wearable_oauth_tokens_and_health_sync_fix.sql`: paridad de columnas `platform`/`scope`/`updated_at` en `wearable_oauth_tokens` + índice único idempotente en `athlete_sleep_logs(athlete_id, date, source)` — @dev-database (PR pending)
+- [be] Endpoints de consentimiento de IA (`GET/PUT /api/v1/form-metrics/consent`), PRs de running para coach (`GET /api/v1/coach/athletes/:id/running/prs`, `GET /api/v1/athlete/:athleteId/analytics/running/prs`) y detalle de sesión GPS (`GET /api/v1/coach/athletes/:id/running/sessions/:sessionId`) — @dev-backend (PR pending)
+- [db] Migración `430_athlete_form_recording_consent.sql` para persistir en PostgreSQL el consentimiento de IA y técnica de los atletas — @dev-database (PR pending)
+- [be] Complete nutrition domain (service, PostgreSQL repository, DTOs, handlers, routes `/api/v1/nutrition/*`) — @dev-backend (PR pending)
+- [db] Migration `429_nutrition_meal_logs.sql` with RLS tenant isolation policies — @dev-database (PR pending)
 - [db] New role: dev-database (Supabase/PostgreSQL expert with RLS focus) — @orca-team (internal)
 - [in] Git workflow + changelog rules (15-git-workflow-changelog.md) — @orca-team (internal)
 
 ### Changed
+- [in] `.githooks/pre-commit`: restaurados checks rápidos de Go API (`go mod tidy`, `go build`, `go test`) y Web (`pnpm lint`, `pnpm build`) junto con `validate-changelog.sh` — @frg (PR #1)
+- [in] Limpieza de CI: eliminado `ci.yml` duplicado, limitado `security-review.yml` a PRs hacia `main` / manual y removido `cache: "pnpm"` roto en `dependency-audit` — @frg (PR #1)
+- [fe] Fix `fatigue.test.ts`: pasar `FIXED_NOW` a `balanceByMuscle` y `neglectedMuscles` para evitar deriva por `Date.now()` — @frg (PR #1)
+- [mo] Fix `useRunningSync.test.ts`: inicializar `globalThis.navigator` en `setOnline` cuando no existe en entorno Node — @frg (PR #1)
+- [mo] Actualización de `apps/mobile/plugins/withAndroidFirebaseAppDistribution.js` — @frg (PR #1)
+- [mo] `WorkoutExecutionScreen` + `AiWorkoutScreen`: validación de postura y distancia con cámara IA, calificación por semáforo (Bien/verde, Medio/amarillo, Mal/rojo), gating estricto por modal de Términos y Condiciones (`RecordingConsent`) y recuperación de progreso/consentimiento desde PostgreSQL tras actualizaciones de la app — @dev-react-native (PR pending)
+- [fe] Coach `AthleteRunningPanel` y `/coach/users/[id]/running/[workoutId]`: integración de workouts de running asignados (prescrito vs real + SSE en vivo) y sesiones GPS libres con gráficas de tendencia semanal, PRs y exportación CSV/GPX — @dev-front (PR pending)
+- [be] Persistencia completa de `intervals` y `gpsRoute` en `workout_templates`, `loggedSets` en `GET /api/v1/workouts/:id` y cálculo automático de progreso en PostgreSQL al registrar sets o completar running — @dev-backend (PR pending)
+- [in] Fix workflow `.github/workflows/cd-qa.yml` (remoción de `secrets.*` en `env:` global, ejecución de migraciones QA, variables Infisical QA y `APP_PORT=8080` en `Dockerfile`) — @orca-team (PR pending)
+- [be] Store `PurchaseResponse` DTO standardized to camelCase (`athleteId`, `productId`, `createdAt`, `total`) matching web/mobile contracts — @dev-backend (PR pending)
 - [in] Added dev-database role to orca-team pipeline and 14-team-workflow.md — @orca-team (internal)
 
 ### Fixed
+- [be] `/health` y `/ready` del worker reportan la versión inyectada en el build (`APP_VERSION`) en lugar de `0.1.0`; `-ldflags -X main.Version` aplica también al worker y el validador de changelog rechaza versiones hardcodeadas — @frg (PR #67)
+- [be] T-039a: Fix `POST /api/v1/workout-templates` 500 (`SQLSTATE 23503`, `workout_template_exercises_template_id_fkey`); `CreateWorkoutTemplate` now assigns the generated template ID to each exercise, with a regression test — @frg (PR #61, merged)
+- [mo] T-040a: Fix build Android QA: `minSdkVersion: 26` moved to committed `app.json` so EAS manifest merge satisfies `androidx.health.connect:connect-client:1.1.0` (previous local override was gitignored), with a regression test — @frg (PR #61)
+- [in] Fix `scripts/migrate-all.sh`: conexión a Supabase QA vía Session Pooler IPv4 (`aws-0-us-east-2.pooler.supabase.com:5432`) y fallo explícito si QA falla — @dev-database (PR pending)
+- [be] Fix wearable/health PostgreSQL queries (`health/repository.go`: removidas funciones SQLite `datetime('now')`/`date('now')` y bug `$12`), URLs de Garmin (`?` en lugar de `$10`/`$11` en `garmin_provider.go`) y soporte dual `snake_case`/`camelCase` en `health_data.go` — @dev-backend (PR pending)
+- [fe] Fix `trainingApi.getHealth`: ruta `/api/v1/health/*` con normalización de `{metrics, sleepLogs, devices}` para mostrar Apple Watch, Garmin, HRV, RHR, sueño, pasos y VO2max en `AthleteHealthPanels` y badge de dispositivo en `AthleteRunningPanel` — @dev-front (PR pending)
+- [mo] Fix `GO_API_PATH_MAP` (`/athlete/running` → `/running`) para sincronizar sesiones de Apple Watch (`/running/sessions/import`) y Garmin (`/running/providers/garmin/sync`) y normalización de métricas de recuperación en `useRecoveryData` — @dev-react-native (PR pending)
 - [be] Fix Wompi payment return flow: checkout claim ownership check + StatusPaid guards on MarkFailed/RecoverPayment + coach role written to Clerk publicMetadata — @dev-backend (PR pending)
 - [fe] Fix Wompi payment return: redirect_url preservation on sign-in + middleware coach role routing to /coach/plan — @dev-front (PR pending)
 
 ---
 
-## [1.0.0] - 2026-XX-XX
+## [1.0.0] - 25-11-2026
 
-### Added - Running / GPS (S0–S11)
+### Added
+- [db] Migración `439_workout_template_exercises_and_child_tables_rls.sql`: agrega política RLS `policy_workout_template_exercises_tenant_isolation` y grants `mr_training_app` en `workout_template_exercises` (sincronizada en Local + Supabase QA) — @frg (PR pending)
+- [db] Fix migración `438_coach_payout_accounts_and_public_event_registrations.sql`: comparación `e.is_public::text IN ('1', 'true', 't')` compatible con `INTEGER` y `BOOLEAN` (resuelve `SQLSTATE 42883` en `cd-qa.yml`) — @frg (PR pending)
+- [fe] Fix `/coach/ally`: normalización de respuestas en sobre `{ data }` con `toArray` para evitar `TypeError: e.map is not a function` — @frg (PR pending)
+- [db] T-038a: Migración `438_coach_payout_accounts_and_public_event_registrations.sql` con tablas `coach_payout_accounts` y `public_event_registrations` (RLS + grants `mr_training_app`) — @dev-backend-3 (PR #59)
+- [be] T-038a: Endpoints `GET/PUT /api/v1/coach/payout-account` (cuenta bancaria del coach), `GET /public/events/:id`, `POST /public/events/:id/register` (inscripción pública sin login con rate-limit) y `GET /api/v1/events/:id/public-registrations` — @dev-backend-3 (PR #59)
+- [fe] T-038b: Formulario **Cuenta bancaria para pagos** en `/coach/earnings`, inscripción pública sin login en `/event/[id]`, contraste de botones Google/Apple en `/sign-in` y typo corregido en `/onboarding/coach` — @dev-front-3 (PR #59)
+- [be] T-037a: Corregidos HTTP 500 en `POST /api/v1/exercises` (`is_custom` integer + RLS `withTx`), `POST /api/v1/workout-templates` (reuso de `*sql.Tx` RLS + `reps_min`/`reps_max` non-null), `POST /api/v1/products` (`is_shop` integer + `GREATEST`), soporte snake_case/camelCase en `POST /api/v1/plans` y fallback de auth `?token=`/`__session` para SSE `earnings-live` — @dev-backend-2 (PR pending)
+- [fe] T-037b: Página real **Mi Membresía** (`/coach/plan`) con estado, historial y botón Wompi + enlace en `CoachSidebar`; corregido JSX literal en `/coach/earnings`, modal scrollable y manejo real de errores en `/coach/ventas`, TRM y payload snake_case en `/coach/planes`, Hero personalizado en `/coach/landing-canvas` y prefijos `/api/v1/` en `/coach/ally` — @dev-front-2 (PR pending)
+- [se] T-036a: Cerrado account takeover en `POST /public/checkouts/:id/verify` (entorno Wompi solo por config servidor, validación de referencia/monto/moneda con soporte USD→COP en sandbox, email solo desde `co.Email`, bloqueo de `sign_in_token` para super-admin), eliminado bypass `"checkout:"` en `assertPaymentApproved`, y rate-limit + sanitización 500 en `/webhooks/errors` — @dev-backend (PR pending)
+- [fe] T-036b: Corregido redirect `checkout_url` en `/api/coach/subscription/checkout`, estandarizados `GO_API_URL` + `Cache-Control: private, no-store` + `encodeURIComponent` en BFFs autenticados, `/api/athlete/progress/summary` conectado al Go API y eliminado `env` cliente en `/payment/success` — @dev-front (PR pending)
+- [mo] T-036c: Mapeos explícitos `/athlete/membership/status` y `/plans` (longest-first) + limpieza de `:id` muertos en `GO_API_PATH_MAP`, y variables QA en `eas.json` — @dev-react-native (PR pending)
+- [in] T-036d: Endurecidos `cd-qa.yml`, `cd-mobile-qa.yml` (gate `typecheck` + `test`) y `ci-qa.yml` (`go vet ./...`) — @dev-backend (PR pending)
+- [mo] Corregido `owner` en `apps/mobile/app.json` (`innotechlabssass-team`) para coincidir con `projectId` `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` y endurecido el polling/descarga de APK en `cd-mobile-qa.yml` con `eas-cli build:view --json` — @frg (PR pending)
+- [mo] Actualizado `extra.eas.projectId` y `updates.url` en `apps/mobile/app.json` a `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` para alinear con `EXPO_TOKEN` en QA — @frg (PR #56)
+- [fe] Sincronizado el periodo de prueba a 7 días gratis en `PlansSection` y `CoachLayout` (banner y bloqueo al vencer) — @frg (PR #56)
+- [be] Sincronizado `StartTrial` a 7 días por defecto en `apps/api` — @frg (PR #56)
+- [fe] Fixes QA coach dashboard: límite de tamaño de equipo según `max_athletes` del plan en `CoachOnboarding` (+ redirect a `/coach`), ocultada pestaña duplicada `Agenda` en `/coach/workouts`, corregidos `NaN` en `/coach/earnings` y modal responsive con scroll interno en `/coach/ventas` (`ProductDialog`) — @frg (PR pending)
+- [fe] Fix `/payment/success`: llama siempre a `/verify` cuando hay `transaction_id` (incluso con sesión activa) para confirmar con Wompi antes de `/claim`, y CTA de landing redirige al coach a `/coach` — @frg (PR pending)
+- [in] Fix `cd-mobile-qa.yml`: imprime salida real de `eas-cli build` antes de fallar y agrega `--no-wait --json` para generar APK QA — @frg (PR #53)
+- [fe] Banner de periodo de prueba de 5 días con botón "Pagar membresía" y bloqueo del panel del coach al expirar los 5 días sin pago (`CoachLayout`), más badge/CTA de 5 días gratis por plan en `PlansSection` — @frg (PR #53)
+- [be] Trial de plataforma para coaches ajustado a 5 días por defecto según el plan seleccionado (`StartTrial`) — @frg (PR #53)
+- [be] Fix flujo checkout Wompi QA: `fetchWompiTransaction` respeta `WOMPI_ENV=sandbox`, `HandleVerify` marca `pending_checkouts` como `paid`, `assertPaymentApproved` acepta referencias de Payment Links, `EnsureUser` usa default de `is_active`, y normalización de `/` final en `CORS_ORIGINS` y `WEB_APP_URL` — @frg (PR pending)
+- [be] Endpoint `POST /public/checkouts/:id/verify` para verificar transacciones Wompi (`PENDING`, `DECLINED`, `APPROVED`) y emitir `sign_in_token` de Clerk — @frg (PR pending)
+- [fe] Ruta pública `/payment/success` con polling automático, manejo de rechazo Wompi y auto-login transparente con Clerk ticket — @frg (PR pending) - Running / GPS (S0–S11)
 - [fe] Running history + detail pages with map, live tracker — @dev-front (PR #?)
 - [fe] Running API client + `RunningRouteMap` SSR-safe — @dev-front (PR #?)
 - [fe] GPS running detail + live-location endpoint — @dev-front (PR #?)
@@ -33,11 +128,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [mo] GPS run recording with offline-first queue — @dev-react-native (PR #?)
 - [mo] Workout detail with AI insights on web and mobile — @dev-react-native (PR #?)
 
-### Added - API / Backend
+### Added
+- [db] Migración `439_workout_template_exercises_and_child_tables_rls.sql`: agrega política RLS `policy_workout_template_exercises_tenant_isolation` y grants `mr_training_app` en `workout_template_exercises` (sincronizada en Local + Supabase QA) — @frg (PR pending)
+- [db] Fix migración `438_coach_payout_accounts_and_public_event_registrations.sql`: comparación `e.is_public::text IN ('1', 'true', 't')` compatible con `INTEGER` y `BOOLEAN` (resuelve `SQLSTATE 42883` en `cd-qa.yml`) — @frg (PR pending)
+- [fe] Fix `/coach/ally`: normalización de respuestas en sobre `{ data }` con `toArray` para evitar `TypeError: e.map is not a function` — @frg (PR pending)
+- [db] T-038a: Migración `438_coach_payout_accounts_and_public_event_registrations.sql` con tablas `coach_payout_accounts` y `public_event_registrations` (RLS + grants `mr_training_app`) — @dev-backend-3 (PR #59)
+- [be] T-038a: Endpoints `GET/PUT /api/v1/coach/payout-account` (cuenta bancaria del coach), `GET /public/events/:id`, `POST /public/events/:id/register` (inscripción pública sin login con rate-limit) y `GET /api/v1/events/:id/public-registrations` — @dev-backend-3 (PR #59)
+- [fe] T-038b: Formulario **Cuenta bancaria para pagos** en `/coach/earnings`, inscripción pública sin login en `/event/[id]`, contraste de botones Google/Apple en `/sign-in` y typo corregido en `/onboarding/coach` — @dev-front-3 (PR #59)
+- [be] T-037a: Corregidos HTTP 500 en `POST /api/v1/exercises` (`is_custom` integer + RLS `withTx`), `POST /api/v1/workout-templates` (reuso de `*sql.Tx` RLS + `reps_min`/`reps_max` non-null), `POST /api/v1/products` (`is_shop` integer + `GREATEST`), soporte snake_case/camelCase en `POST /api/v1/plans` y fallback de auth `?token=`/`__session` para SSE `earnings-live` — @dev-backend-2 (PR pending)
+- [fe] T-037b: Página real **Mi Membresía** (`/coach/plan`) con estado, historial y botón Wompi + enlace en `CoachSidebar`; corregido JSX literal en `/coach/earnings`, modal scrollable y manejo real de errores en `/coach/ventas`, TRM y payload snake_case en `/coach/planes`, Hero personalizado en `/coach/landing-canvas` y prefijos `/api/v1/` en `/coach/ally` — @dev-front-2 (PR pending)
+- [se] T-036a: Cerrado account takeover en `POST /public/checkouts/:id/verify` (entorno Wompi solo por config servidor, validación de referencia/monto/moneda con soporte USD→COP en sandbox, email solo desde `co.Email`, bloqueo de `sign_in_token` para super-admin), eliminado bypass `"checkout:"` en `assertPaymentApproved`, y rate-limit + sanitización 500 en `/webhooks/errors` — @dev-backend (PR pending)
+- [fe] T-036b: Corregido redirect `checkout_url` en `/api/coach/subscription/checkout`, estandarizados `GO_API_URL` + `Cache-Control: private, no-store` + `encodeURIComponent` en BFFs autenticados, `/api/athlete/progress/summary` conectado al Go API y eliminado `env` cliente en `/payment/success` — @dev-front (PR pending)
+- [mo] T-036c: Mapeos explícitos `/athlete/membership/status` y `/plans` (longest-first) + limpieza de `:id` muertos en `GO_API_PATH_MAP`, y variables QA en `eas.json` — @dev-react-native (PR pending)
+- [in] T-036d: Endurecidos `cd-qa.yml`, `cd-mobile-qa.yml` (gate `typecheck` + `test`) y `ci-qa.yml` (`go vet ./...`) — @dev-backend (PR pending)
+- [mo] Corregido `owner` en `apps/mobile/app.json` (`innotechlabssass-team`) para coincidir con `projectId` `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` y endurecido el polling/descarga de APK en `cd-mobile-qa.yml` con `eas-cli build:view --json` — @frg (PR pending)
+- [mo] Actualizado `extra.eas.projectId` y `updates.url` en `apps/mobile/app.json` a `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` para alinear con `EXPO_TOKEN` en QA — @frg (PR #56)
+- [fe] Sincronizado el periodo de prueba a 7 días gratis en `PlansSection` y `CoachLayout` (banner y bloqueo al vencer) — @frg (PR #56)
+- [be] Sincronizado `StartTrial` a 7 días por defecto en `apps/api` — @frg (PR #56)
+- [fe] Fixes QA coach dashboard: límite de tamaño de equipo según `max_athletes` del plan en `CoachOnboarding` (+ redirect a `/coach`), ocultada pestaña duplicada `Agenda` en `/coach/workouts`, corregidos `NaN` en `/coach/earnings` y modal responsive con scroll interno en `/coach/ventas` (`ProductDialog`) — @frg (PR pending)
+- [fe] Fix `/payment/success`: llama siempre a `/verify` cuando hay `transaction_id` (incluso con sesión activa) para confirmar con Wompi antes de `/claim`, y CTA de landing redirige al coach a `/coach` — @frg (PR pending)
+- [in] Fix `cd-mobile-qa.yml`: imprime salida real de `eas-cli build` antes de fallar y agrega `--no-wait --json` para generar APK QA — @frg (PR #53)
+- [fe] Banner de periodo de prueba de 5 días con botón "Pagar membresía" y bloqueo del panel del coach al expirar los 5 días sin pago (`CoachLayout`), más badge/CTA de 5 días gratis por plan en `PlansSection` — @frg (PR #53)
+- [be] Trial de plataforma para coaches ajustado a 5 días por defecto según el plan seleccionado (`StartTrial`) — @frg (PR #53)
+- [be] Fix flujo checkout Wompi QA: `fetchWompiTransaction` respeta `WOMPI_ENV=sandbox`, `HandleVerify` marca `pending_checkouts` como `paid`, `assertPaymentApproved` acepta referencias de Payment Links, `EnsureUser` usa default de `is_active`, y normalización de `/` final en `CORS_ORIGINS` y `WEB_APP_URL` — @frg (PR pending)
+- [be] Endpoint `POST /public/checkouts/:id/verify` para verificar transacciones Wompi (`PENDING`, `DECLINED`, `APPROVED`) y emitir `sign_in_token` de Clerk — @frg (PR pending)
+- [fe] Ruta pública `/payment/success` con polling automático, manejo de rechazo Wompi y auto-login transparente con Clerk ticket — @frg (PR pending) - API / Backend
 - [be] Secure data migration tool Turso → PostgreSQL — @dev-backend (PR #?)
 - [be] Unit tests + improved resilience for data-migrate — @dev-backend (PR #?)
 
-### Added - Features
+### Added
+- [db] Migración `439_workout_template_exercises_and_child_tables_rls.sql`: agrega política RLS `policy_workout_template_exercises_tenant_isolation` y grants `mr_training_app` en `workout_template_exercises` (sincronizada en Local + Supabase QA) — @frg (PR pending)
+- [db] Fix migración `438_coach_payout_accounts_and_public_event_registrations.sql`: comparación `e.is_public::text IN ('1', 'true', 't')` compatible con `INTEGER` y `BOOLEAN` (resuelve `SQLSTATE 42883` en `cd-qa.yml`) — @frg (PR pending)
+- [fe] Fix `/coach/ally`: normalización de respuestas en sobre `{ data }` con `toArray` para evitar `TypeError: e.map is not a function` — @frg (PR pending)
+- [db] T-038a: Migración `438_coach_payout_accounts_and_public_event_registrations.sql` con tablas `coach_payout_accounts` y `public_event_registrations` (RLS + grants `mr_training_app`) — @dev-backend-3 (PR #59)
+- [be] T-038a: Endpoints `GET/PUT /api/v1/coach/payout-account` (cuenta bancaria del coach), `GET /public/events/:id`, `POST /public/events/:id/register` (inscripción pública sin login con rate-limit) y `GET /api/v1/events/:id/public-registrations` — @dev-backend-3 (PR #59)
+- [fe] T-038b: Formulario **Cuenta bancaria para pagos** en `/coach/earnings`, inscripción pública sin login en `/event/[id]`, contraste de botones Google/Apple en `/sign-in` y typo corregido en `/onboarding/coach` — @dev-front-3 (PR #59)
+- [be] T-037a: Corregidos HTTP 500 en `POST /api/v1/exercises` (`is_custom` integer + RLS `withTx`), `POST /api/v1/workout-templates` (reuso de `*sql.Tx` RLS + `reps_min`/`reps_max` non-null), `POST /api/v1/products` (`is_shop` integer + `GREATEST`), soporte snake_case/camelCase en `POST /api/v1/plans` y fallback de auth `?token=`/`__session` para SSE `earnings-live` — @dev-backend-2 (PR pending)
+- [fe] T-037b: Página real **Mi Membresía** (`/coach/plan`) con estado, historial y botón Wompi + enlace en `CoachSidebar`; corregido JSX literal en `/coach/earnings`, modal scrollable y manejo real de errores en `/coach/ventas`, TRM y payload snake_case en `/coach/planes`, Hero personalizado en `/coach/landing-canvas` y prefijos `/api/v1/` en `/coach/ally` — @dev-front-2 (PR pending)
+- [se] T-036a: Cerrado account takeover en `POST /public/checkouts/:id/verify` (entorno Wompi solo por config servidor, validación de referencia/monto/moneda con soporte USD→COP en sandbox, email solo desde `co.Email`, bloqueo de `sign_in_token` para super-admin), eliminado bypass `"checkout:"` en `assertPaymentApproved`, y rate-limit + sanitización 500 en `/webhooks/errors` — @dev-backend (PR pending)
+- [fe] T-036b: Corregido redirect `checkout_url` en `/api/coach/subscription/checkout`, estandarizados `GO_API_URL` + `Cache-Control: private, no-store` + `encodeURIComponent` en BFFs autenticados, `/api/athlete/progress/summary` conectado al Go API y eliminado `env` cliente en `/payment/success` — @dev-front (PR pending)
+- [mo] T-036c: Mapeos explícitos `/athlete/membership/status` y `/plans` (longest-first) + limpieza de `:id` muertos en `GO_API_PATH_MAP`, y variables QA en `eas.json` — @dev-react-native (PR pending)
+- [in] T-036d: Endurecidos `cd-qa.yml`, `cd-mobile-qa.yml` (gate `typecheck` + `test`) y `ci-qa.yml` (`go vet ./...`) — @dev-backend (PR pending)
+- [mo] Corregido `owner` en `apps/mobile/app.json` (`innotechlabssass-team`) para coincidir con `projectId` `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` y endurecido el polling/descarga de APK en `cd-mobile-qa.yml` con `eas-cli build:view --json` — @frg (PR pending)
+- [mo] Actualizado `extra.eas.projectId` y `updates.url` en `apps/mobile/app.json` a `ac276a6e-a4ef-41cc-96bd-a7ceed2f7c36` para alinear con `EXPO_TOKEN` en QA — @frg (PR #56)
+- [fe] Sincronizado el periodo de prueba a 7 días gratis en `PlansSection` y `CoachLayout` (banner y bloqueo al vencer) — @frg (PR #56)
+- [be] Sincronizado `StartTrial` a 7 días por defecto en `apps/api` — @frg (PR #56)
+- [fe] Fixes QA coach dashboard: límite de tamaño de equipo según `max_athletes` del plan en `CoachOnboarding` (+ redirect a `/coach`), ocultada pestaña duplicada `Agenda` en `/coach/workouts`, corregidos `NaN` en `/coach/earnings` y modal responsive con scroll interno en `/coach/ventas` (`ProductDialog`) — @frg (PR pending)
+- [fe] Fix `/payment/success`: llama siempre a `/verify` cuando hay `transaction_id` (incluso con sesión activa) para confirmar con Wompi antes de `/claim`, y CTA de landing redirige al coach a `/coach` — @frg (PR pending)
+- [in] Fix `cd-mobile-qa.yml`: imprime salida real de `eas-cli build` antes de fallar y agrega `--no-wait --json` para generar APK QA — @frg (PR #53)
+- [fe] Banner de periodo de prueba de 5 días con botón "Pagar membresía" y bloqueo del panel del coach al expirar los 5 días sin pago (`CoachLayout`), más badge/CTA de 5 días gratis por plan en `PlansSection` — @frg (PR #53)
+- [be] Trial de plataforma para coaches ajustado a 5 días por defecto según el plan seleccionado (`StartTrial`) — @frg (PR #53)
+- [be] Fix flujo checkout Wompi QA: `fetchWompiTransaction` respeta `WOMPI_ENV=sandbox`, `HandleVerify` marca `pending_checkouts` como `paid`, `assertPaymentApproved` acepta referencias de Payment Links, `EnsureUser` usa default de `is_active`, y normalización de `/` final en `CORS_ORIGINS` y `WEB_APP_URL` — @frg (PR pending)
+- [be] Endpoint `POST /public/checkouts/:id/verify` para verificar transacciones Wompi (`PENDING`, `DECLINED`, `APPROVED`) y emitir `sign_in_token` de Clerk — @frg (PR pending)
+- [fe] Ruta pública `/payment/success` con polling automático, manejo de rechazo Wompi y auto-login transparente con Clerk ticket — @frg (PR pending) - Features
 - [fe] 7-day membership trial — @dev-front (PR #?)
 - [fe] Morning readiness check-in — @dev-front (PR #?)
 - [fe] Garmin manual sync + mobile bridge + Settings wearables — @dev-front (PR #?)
@@ -47,6 +190,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [in] Fitness improvement plan v2 closeout (S0–S11 done) — @dev-backend (PR #?)
 
 ### Changed
+- [in] `.githooks/pre-commit`: restaurados checks rápidos de Go API (`go mod tidy`, `go build`, `go test`) y Web (`pnpm lint`, `pnpm build`) junto con `validate-changelog.sh` — @frg (PR #1)
+- [in] Limpieza de CI: eliminado `ci.yml` duplicado, limitado `security-review.yml` a PRs hacia `main` / manual y removido `cache: "pnpm"` roto en `dependency-audit` — @frg (PR #1)
+- [fe] Fix `fatigue.test.ts`: pasar `FIXED_NOW` a `balanceByMuscle` y `neglectedMuscles` para evitar deriva por `Date.now()` — @frg (PR #1)
+- [mo] Fix `useRunningSync.test.ts`: inicializar `globalThis.navigator` en `setOnline` cuando no existe en entorno Node — @frg (PR #1)
+- [mo] Actualización de `apps/mobile/plugins/withAndroidFirebaseAppDistribution.js` — @frg (PR #1)
 - [be] gofmt handlers and running service test — @dev-backend (PR #?)
 
 ### Other

@@ -4,12 +4,14 @@ package support
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	notificationdomain "github.com/innotechlabs01/mr-training-api/internal/domain/notification"
 	supportdomain "github.com/innotechlabs01/mr-training-api/internal/domain/support"
 	apperrors "github.com/innotechlabs01/mr-training-api/internal/errors"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
+	"github.com/innotechlabs01/mr-training-api/internal/pkg/eventbus"
 )
 
 // Notifier defines the notification interface needed by support service.
@@ -21,11 +23,18 @@ type Notifier interface {
 type Service struct {
 	repo   supportdomain.Repository
 	notifs Notifier
+	outbox eventbus.OutboxWriter
 }
 
 // NewService creates a new support ticket service.
 func NewService(repo supportdomain.Repository, notifs Notifier) *Service {
 	return &Service{repo: repo, notifs: notifs}
+}
+
+// WithOutbox configures transactional outbox delivery for support events.
+func (s *Service) WithOutbox(outbox eventbus.OutboxWriter) *Service {
+	s.outbox = outbox
+	return s
 }
 
 // SetExecutor injects a SQL executor (typically *sql.Tx from a UnitOfWork)
@@ -35,9 +44,32 @@ func (s *Service) SetExecutor(exec database.Executor) *Service {
 	if repo, ok := s.repo.(interface {
 		WithExecutor(database.Executor) supportdomain.Repository
 	}); ok {
-		return &Service{repo: repo.WithExecutor(exec), notifs: s.notifs}
+		return &Service{repo: repo.WithExecutor(exec), notifs: s.notifs, outbox: s.outbox}
 	}
 	return s
+}
+
+func (s *Service) emitNotification(ctx context.Context, eventType, ticketID, coachID, athleteID, recipientID, notifType, title, body, icon string) {
+	if s.outbox != nil {
+		ev := eventbus.NewEvent(ctx, eventType, "support_ticket", ticketID, map[string]interface{}{
+			"ticket_id": ticketID,
+			"user_id":   recipientID,
+			"type":      notifType,
+			"title":     title,
+			"message":   body,
+			"icon":      icon,
+		}).WithTenant(coachID, athleteID, "")
+		_ = s.outbox.Insert(ctx, nil, ev)
+		return
+	}
+	if s.notifs != nil && recipientID != "" {
+		// Detach from HTTP request cancellation while bounding background execution.
+		asyncCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		go func() {
+			defer cancel()
+			_, _ = s.notifs.SendNotification(asyncCtx, recipientID, notifType, title, body, icon)
+		}()
+	}
 }
 
 // Coach methods
@@ -113,10 +145,8 @@ func (s *Service) CreateTicket(ctx context.Context, coachID string, req CreateTi
 	ticket.UnreadCount = 1 // for support team
 	_ = s.repo.Update(ctx, ticket)
 
-	// Notify support team (fire and forget)
-	if s.notifs != nil {
-		go s.notifs.SendNotification(ctx, "support", "support_ticket_created", "Nuevo ticket", ticket.Subject, "ticket")
-	}
+	// Notify support team via outbox or bounded async fallback.
+	s.emitNotification(ctx, eventbus.SubjectSupportTicketCreated, ticket.ID, coachID, req.AthleteID, "support", "support_ticket_created", "Nuevo ticket", ticket.Subject, "ticket")
 
 	return ticket, nil
 }
@@ -133,8 +163,7 @@ func (s *Service) UpdateTicket(ctx context.Context, coachID, id string, req Upda
 	if req.Status != nil {
 		ticket.Status = *req.Status
 		if *req.Status == supportdomain.TicketStatusResolved || *req.Status == supportdomain.TicketStatusClosed {
-			now := "CURRENT_TIMESTAMP" // will be set by DB
-			ticket.ResolvedAt = now
+			ticket.ResolvedAt = time.Now().UTC().Format(time.RFC3339)
 		}
 	}
 	if req.Priority != nil {
@@ -162,6 +191,96 @@ func (s *Service) DeleteTicket(ctx context.Context, coachID, id string) error {
 		return apperrors.Forbidden("you can only delete your own tickets")
 	}
 	return s.repo.Delete(ctx, id)
+}
+
+// Admin methods
+func (s *Service) ListAllTickets(ctx context.Context, status *supportdomain.TicketStatus) ([]*supportdomain.SupportTicket, error) {
+	return s.repo.ListAll(ctx, status)
+}
+
+func (s *Service) GetTicketAdmin(ctx context.Context, id string) (*supportdomain.SupportTicket, error) {
+	return s.repo.GetByID(ctx, id)
+}
+
+func (s *Service) CreateAdminTicket(ctx context.Context, adminID string, req CreateTicketRequest) (*supportdomain.SupportTicket, error) {
+	if req.Subject == "" {
+		return nil, apperrors.BadRequest("subject is required")
+	}
+	if req.Body == "" {
+		return nil, apperrors.BadRequest("body is required")
+	}
+
+	tickets, _ := s.repo.ListAll(ctx, nil)
+	maxNum := 0
+	for _, t := range tickets {
+		if t.TicketNumber > maxNum {
+			maxNum = t.TicketNumber
+		}
+	}
+
+	ticket := &supportdomain.SupportTicket{
+		ID:            uuid.New().String(),
+		TicketNumber:  maxNum + 1,
+		Subject:       req.Subject,
+		Category:      req.Category,
+		Priority:      req.Priority,
+		Status:        supportdomain.TicketStatusOpen,
+		CoachID:       adminID,
+		AthleteID:     req.AthleteID,
+		AssignedTo:    adminID,
+		UnreadCount:   0,
+		LastMessageAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	if ticket.Category == "" {
+		ticket.Category = supportdomain.TicketCategoryProblem
+	}
+	if ticket.Priority == "" {
+		ticket.Priority = supportdomain.TicketPriorityMedium
+	}
+
+	if err := s.repo.Create(ctx, ticket); err != nil {
+		return nil, fmt.Errorf("create admin ticket: %w", err)
+	}
+
+	msg := &supportdomain.TicketMessage{
+		ID:       uuid.New().String(),
+		TicketID: ticket.ID,
+		Author:   supportdomain.TicketAuthorSupport,
+		AuthorID: adminID,
+		Body:     req.Body,
+		ImageURL: req.ImageURL,
+	}
+	if err := s.repo.CreateMessage(ctx, msg); err != nil {
+		return nil, fmt.Errorf("create initial message: %w", err)
+	}
+
+	return ticket, nil
+}
+
+func (s *Service) ResolveTicketAdmin(ctx context.Context, id string) (*supportdomain.SupportTicket, error) {
+	ticket, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	ticket.Status = supportdomain.TicketStatusResolved
+	ticket.ResolvedAt = time.Now().UTC().Format(time.RFC3339)
+	if err := s.repo.Update(ctx, ticket); err != nil {
+		return nil, fmt.Errorf("resolve ticket: %w", err)
+	}
+	return ticket, nil
+}
+
+func (s *Service) ReopenTicketAdmin(ctx context.Context, id string) (*supportdomain.SupportTicket, error) {
+	ticket, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	ticket.Status = supportdomain.TicketStatusOpen
+	ticket.ResolvedAt = ""
+	if err := s.repo.Update(ctx, ticket); err != nil {
+		return nil, fmt.Errorf("reopen ticket: %w", err)
+	}
+	return ticket, nil
 }
 
 // Athlete methods
@@ -240,9 +359,7 @@ func (s *Service) CreateAthleteTicket(ctx context.Context, athleteID string, req
 	ticket.LastMessageAt = msg.CreatedAt
 	_ = s.repo.Update(ctx, ticket)
 
-	if s.notifs != nil {
-		go s.notifs.SendNotification(ctx, "support", "support_ticket_created", "Nuevo ticket", ticket.Subject, "ticket")
-	}
+	s.emitNotification(ctx, eventbus.SubjectSupportTicketCreated, ticket.ID, coachID, athleteID, "support", "support_ticket_created", "Nuevo ticket", ticket.Subject, "ticket")
 
 	return ticket, nil
 }
@@ -277,7 +394,7 @@ func (s *Service) AddMessage(ctx context.Context, userID, userRole, ticketID, bo
 			return nil, apperrors.Forbidden("not your ticket")
 		}
 		author = supportdomain.TicketAuthorCoach
-	case "support":
+	case "support", "super_admin", "admin":
 		author = supportdomain.TicketAuthorSupport
 	case "athlete":
 		if ticket.AthleteID != userID {
@@ -319,9 +436,8 @@ func (s *Service) AddMessage(ctx context.Context, userID, userRole, ticketID, bo
 		recipientID = "support"
 	}
 
-	// Notify recipient (fire and forget)
-	if s.notifs != nil && recipientID != "" {
-		go s.notifs.SendNotification(ctx, recipientID, "support_message_added", "Nuevo mensaje", msg.Body[:min(50, len(msg.Body))], "message")
+	if recipientID != "" {
+		s.emitNotification(ctx, eventbus.SubjectSupportMessageAdded, ticket.ID, ticket.CoachID, ticket.AthleteID, recipientID, "support_message_added", "Nuevo mensaje", msg.Body[:min(50, len(msg.Body))], "message")
 	}
 
 	return msg, nil
@@ -340,7 +456,7 @@ func (s *Service) MarkRead(ctx context.Context, userID, userRole, ticketID strin
 			return apperrors.Forbidden("not your ticket")
 		}
 		author = supportdomain.TicketAuthorCoach
-	case "support":
+	case "support", "super_admin", "admin":
 		author = supportdomain.TicketAuthorSupport
 	case "athlete":
 		if ticket.AthleteID != userID {
@@ -367,7 +483,7 @@ func (s *Service) GetUnreadCount(ctx context.Context, userID, userRole, ticketID
 			return 0, apperrors.Forbidden("not your ticket")
 		}
 		author = supportdomain.TicketAuthorCoach
-	case "support":
+	case "support", "super_admin", "admin":
 		author = supportdomain.TicketAuthorSupport
 	case "athlete":
 		if ticket.AthleteID != userID {

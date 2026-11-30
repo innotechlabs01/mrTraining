@@ -2,6 +2,7 @@
 package routes
 
 import (
+	"database/sql"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -9,6 +10,28 @@ import (
 	"github.com/innotechlabs01/mr-training-api/internal/interfaces/http/handlers"
 	"github.com/innotechlabs01/mr-training-api/internal/middleware"
 )
+
+// RegisterCriticalIdempotencyMiddleware mounts transactional HTTP idempotency
+// on critical payment, checkout, purchase, and workout mutation endpoints.
+// Must be invoked before domain route handlers are registered on api/pub.
+func RegisterCriticalIdempotencyMiddleware(api, pub fiber.Router, db *sql.DB) {
+	if db == nil {
+		return
+	}
+	mw := middleware.Idempotency(db)
+	if pub != nil {
+		pub.Post("/checkouts", mw)
+	}
+	if api != nil {
+		api.Post("/subscriptions", mw)
+		api.Post("/coach/subscription/checkout", mw)
+		api.Post("/coach/subscription/trial", mw)
+		api.Post("/checkouts/:id/claim", mw)
+		api.Post("/athlete/ally/products/:id/purchase", mw)
+		api.Post("/workouts/:id/sets", mw)
+		api.Post("/running/workouts/sessions/:id/complete", mw)
+	}
+}
 
 // RegisterAthleteRoutes registers athlete-scoped routes on the given API group.
 // Routes: GET /athletes/:id/workouts, /metrics, /messages.
@@ -48,6 +71,12 @@ func RegisterEarningsRoutes(api fiber.Router, handler *handlers.EarningsHandler)
 	api.Get("/coach/earnings-live", middleware.RequireCoach(), middleware.RequireCoachID(), handler.EarningsLive)
 }
 
+// RegisterCoachPayoutAccountRoutes registers coach payout bank account routes.
+func RegisterCoachPayoutAccountRoutes(api fiber.Router, handler *handlers.CoachPayoutAccountHandler) {
+	api.Get("/coach/payout-account", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetPayoutAccount)
+	api.Put("/coach/payout-account", middleware.RequireCoach(), middleware.RequireCoachID(), handler.UpsertPayoutAccount)
+}
+
 // RegisterTrainingAIRoutes registers the workout AI-insights endpoint
 // (athlete-scoped; ownership is checked in the handler).
 func RegisterTrainingAIRoutes(api fiber.Router, handler *handlers.TrainingAIHandler, statusReader middleware.MembershipStatusReader) {
@@ -69,15 +98,16 @@ func RegisterTrainingRoutes(api fiber.Router, handler *handlers.TrainingHandler,
 
 	// Workout templates (coach only)
 	api.Get("/workout-templates", middleware.RequireCoach(), middleware.RequireCoachID(), middleware.Cache(24*time.Hour, "workout-templates"), handler.ListWorkoutTemplates)
-	api.Get("/workout-templates/:id", middleware.Cache(24*time.Hour, "workout-templates"), handler.GetWorkoutTemplate)
+	api.Get("/workout-templates/:id", middleware.RequireCoach(), middleware.RequireCoachID(), middleware.Cache(24*time.Hour, "workout-templates"), handler.GetWorkoutTemplate)
 	api.Put("/workout-templates/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.UpdateWorkoutTemplate)
+	api.Delete("/workout-templates/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.DeleteWorkoutTemplate)
 	api.Post("/workout-templates", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CreateWorkoutTemplate)
 
 	// Workouts (assignment and tracking)
 	api.Post("/workouts/assign", middleware.RequireCoach(), middleware.RequireCoachID(), handler.AssignWorkout)
-	api.Get("/workouts", middleware.RequireAthlete(), middleware.RequireActiveMembership(statusReader), handler.GetAssignedWorkouts)
-	api.Get("/workouts/:id", middleware.RequireAthlete(), middleware.RequireActiveMembership(statusReader), handler.GetAssignedWorkoutDetail)
-	api.Get("/workouts/:id/detail", middleware.RequireAthlete(), middleware.RequireActiveMembership(statusReader), handler.GetAssignedWorkoutDetail)
+	api.Get("/workouts", handler.GetAssignedWorkouts)
+	api.Get("/workouts/:id", handler.GetAssignedWorkoutDetail)
+	api.Get("/workouts/:id/detail", handler.GetAssignedWorkoutDetail)
 	api.Get("/workouts/:id/prescription", middleware.RequireAthlete(), middleware.RequireActiveMembership(statusReader), handler.GetWorkoutPrescription)
 	api.Post("/workouts/:id/session", middleware.RequireAthlete(), middleware.RequireActiveMembership(statusReader), handler.CreateWorkoutSession)
 	api.Post("/workouts/:id/sets", middleware.RequireAthlete(), middleware.RequireActiveMembership(statusReader), handler.LogWorkoutSet)
@@ -132,6 +162,8 @@ func RegisterMembershipRoutes(api fiber.Router, handler *handlers.MembershipHand
 
 	// Coach's all memberships
 	api.Get("/coaches/memberships", middleware.RequireCoach(), middleware.RequireCoachID(), handler.ListMembershipsByCoach)
+	api.Get("/coach/athletes/:id/membership", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetAthleteMembershipByCoach)
+	api.Put("/coach/athletes/:id/membership", middleware.RequireCoach(), middleware.RequireCoachID(), handler.AssignAthleteMembership)
 }
 
 // RegisterAllyAthleteRoutes registers athlete-facing ally catalog routes.
@@ -153,6 +185,7 @@ func RegisterEventRoutes(api fiber.Router, handler *handlers.EventHandler) {
 	api.Get("/events", middleware.Cache(5*time.Minute, "events"), handler.ListEvents)
 	api.Get("/events/:id", middleware.Cache(5*time.Minute, "events"), handler.GetEvent)
 	api.Get("/events/:id/registrations", middleware.RequireCoach(), middleware.RequireCoachID(), handler.ListEventRegistrations)
+	api.Get("/events/:id/public-registrations", middleware.RequireCoach(), middleware.RequireCoachID(), handler.ListPublicEventRegistrations)
 	api.Get("/events/:id/form-responses", middleware.RequireCoach(), middleware.RequireCoachID(), handler.ListEventFormResponses)
 	api.Post("/events", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CreateEvent)
 	api.Put("/events/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.UpdateEvent)
@@ -225,7 +258,10 @@ func RegisterRunningRoutes(api fiber.Router, handler *handlers.RunningHandler) {
 
 	// Coach scoped — ver running de un atleta específico
 	api.Get("/coach/athletes/:id/running/sessions", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachListSessionsByAthlete)
+	api.Get("/coach/athletes/:id/running/sessions/:sessionId", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachGetSessionByAthlete)
 	api.Get("/coach/athletes/:id/running/stats", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachGetStatsByAthlete)
+	api.Get("/coach/athletes/:id/running/prs", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetAthleteRunningPRs)
+	api.Get("/athlete/:athleteId/analytics/running/prs", handler.GetAthleteRunningPRs)
 	api.Get("/coach/athletes/:id/running/weekly-trend", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachGetWeeklyTrendByAthlete)
 	api.Get("/coach/athletes/:id/running/export", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachExportSessionsByAthlete)
 
@@ -301,8 +337,10 @@ func RegisterHealthRoutes(api fiber.Router, handler *handlers.HealthDataHandler)
 
 // RegisterAnalyticsRoutes registers analytics routes.
 func RegisterAnalyticsRoutes(api fiber.Router, handler *handlers.AnalyticsHandler) {
-	api.Get("/coach/dashboard/summary", handler.GetDashboardSummary)
-	api.Get("/coach/training/summary", handler.GetTrainingSummary)
+	api.Get("/coach/dashboard/summary", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetDashboardSummary)
+	api.Get("/coach/training/summary", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetTrainingSummary)
+	api.Get("/coach/athletes/:athleteId/video-analytics", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetAthleteVideoAnalytics)
+	api.Get("/athlete/:athleteId/analytics/training-summary", handler.GetAthleteTrainingSummary)
 	api.Get("/athlete/:athleteId/analytics/hr-zones", handler.GetHRZones)
 	api.Get("/athlete/:athleteId/analytics/fatigue-map", handler.GetFatigueMap)
 	api.Get("/athlete/:athleteId/analytics/one-rm", handler.GetOneRM)
@@ -397,13 +435,21 @@ func RegisterCommunityRoutes(api fiber.Router, handler *handlers.CommunityHandle
 }
 
 // RegisterMessageRoutes registers messaging routes on the given API group.
-func RegisterMessageRoutes(api fiber.Router, handler *handlers.MessageHandler, clerkSecretKey string) {
-	authMw := middleware.RequireAuth(clerkSecretKey)
-	api.Get("/messages", authMw, handler.ListThreads)
-	api.Get("/messages/:id", authMw, handler.GetThread)
-	api.Post("/messages", authMw, handler.CreateThread)
-	api.Post("/messages/:id/messages", authMw, handler.AddMessage)
-	api.Patch("/messages/:id/read", authMw, handler.MarkRead)
+// The calling code must have already applied auth middleware to the api group.
+func RegisterMessageRoutes(api fiber.Router, handler *handlers.MessageHandler, _ string) {
+	api.Get("/messages", handler.ListThreads)
+	api.Get("/messages/:id", handler.GetThread)
+	api.Post("/messages", handler.CreateThread)
+	api.Post("/messages/:id/messages", handler.AddMessage)
+	api.Patch("/messages/:id/read", handler.MarkRead)
+}
+
+// RegisterNutritionRoutes registers nutrition routes on the given API group.
+// The calling code must have already applied auth middleware to the api group.
+func RegisterNutritionRoutes(api fiber.Router, handler *handlers.NutritionHandler) {
+	api.Post("/nutrition/entries", middleware.RequireAthlete(), handler.CreateMealLog)
+	api.Get("/nutrition/entries", middleware.RequireAthlete(), handler.ListMealLogs)
+	api.Get("/nutrition/summary", middleware.RequireAthlete(), handler.GetDailyMacros)
 }
 
 // RegisterStoreRoutes registers athlete store routes on the given API group.
@@ -417,6 +463,35 @@ func RegisterStoreRoutes(api fiber.Router, handler *handlers.StoreHandler) {
 func RegisterAthleteSchedulingRoutes(api fiber.Router, handler *handlers.AthleteSchedulingHandler) {
 	api.Get("/athlete/availability", middleware.RequireAthlete(), handler.GetAvailability)
 	api.Post("/athlete/appointments", middleware.RequireAthlete(), handler.CreateAppointment)
+	api.Get("/athlete/appointments", middleware.RequireAthlete(), handler.GetAppointments)
+}
+
+// RegisterCoachSchedulingRoutes registers coach dashboard, summary, time blocks, appointments, and availability routes.
+func RegisterCoachSchedulingRoutes(api fiber.Router, handler *handlers.CoachHandler) {
+	coaches := api.Group("/coaches", middleware.RequireCoach(), middleware.RequireCoachID())
+	coaches.Get("/dashboard", handler.GetDashboard)
+	coaches.Get("/daily-summary", handler.GetDailySummary)
+	coaches.Get("/time-blocks", handler.GetTimeBlocks)
+	coaches.Post("/time-blocks", handler.SaveTimeBlocks)
+	coaches.Get("/appointments", handler.GetAppointments)
+	coaches.Post("/appointments", handler.CreateAppointment)
+	coaches.Put("/appointments/:id", handler.UpdateAppointment)
+	coaches.Get("/availability", handler.GetAvailability)
+	coaches.Post("/availability", handler.SaveAvailability)
+}
+
+// RegisterMeetRoutes registers P2P WebRTC Meet signaling routes (authenticated and public room links).
+func RegisterMeetRoutes(api, pub fiber.Router, handler *handlers.MeetSignalingHandler) {
+	if api != nil {
+		api.Post("/meet/:roomId/signal", handler.PostSignal)
+		api.Get("/meet/:roomId/signals", handler.GetSignals)
+		api.Delete("/meet/:roomId/signals", handler.ClearSignals)
+	}
+	if pub != nil {
+		pub.Post("/meet/:roomId/signal", handler.PostSignal)
+		pub.Get("/meet/:roomId/signals", handler.GetSignals)
+		pub.Delete("/meet/:roomId/signals", handler.ClearSignals)
+	}
 }
 
 // RegisterGamificationRoutes registers gamification-related routes on the given API group.
@@ -431,6 +506,10 @@ func RegisterGamificationRoutes(api fiber.Router, handler *handlers.Gamification
 	// Badges
 	api.Get("/gamification/badges", middleware.RequireAthlete(), handler.ListBadges)
 	api.Post("/gamification/badges/check", middleware.RequireAthlete(), handler.CheckBadges)
+
+	// Coach Gamification KPIs & Manual Awarding
+	api.Get("/coach/gamification/kpis", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetCoachKPIs)
+	api.Post("/coach/gamification/award-badge", middleware.RequireCoach(), middleware.RequireCoachID(), handler.AwardBadge)
 
 	// Personal Records
 	api.Get("/gamification/prs", middleware.RequireAthlete(), handler.ListPRs)
@@ -462,9 +541,9 @@ func RegisterVideoAnalyticsRoutes(api fiber.Router, handler *handlers.VideoAnaly
 func RegisterCoachFeedRoutes(api fiber.Router, handler *handlers.CoachFeedHandler) {
 	feed := api.Group("/coach/feed")
 	feed.Get("", handler.ListPosts)
-	feed.Post("", handler.CreatePost)
+	feed.Post("", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CreatePost)
 	feed.Get("/:postId", handler.GetPost)
-	feed.Delete("/:postId", handler.DeletePost)
+	feed.Delete("/:postId", middleware.RequireCoach(), middleware.RequireCoachID(), handler.DeletePost)
 	feed.Post("/:postId/react", handler.AddReaction)
 	feed.Delete("/:postId/react", handler.RemoveReaction)
 	feed.Post("/:postId/comment", handler.AddComment)
@@ -476,8 +555,10 @@ func RegisterCoachFeedRoutes(api fiber.Router, handler *handlers.CoachFeedHandle
 func RegisterFormMetricsRoutes(api fiber.Router, handler *handlers.FormMetricsHandler) {
 	fm := api.Group("/form-metrics")
 	fm.Post("/sync", middleware.RequireAthlete(), handler.SyncMetrics)
+	fm.Get("/consent", middleware.RequireAthlete(), handler.GetConsent)
+	fm.Put("/consent", middleware.RequireAthlete(), handler.UpdateConsent)
 	fm.Get("", middleware.RequireAthlete(), handler.GetByAthlete)
-	fm.Get("/athlete/:id", handler.GetAthleteMetrics)
+	fm.Get("/athlete/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetAthleteMetrics)
 }
 
 // RegisterFormRecordingRoutes registers form recording endpoints on the given API group.
@@ -548,6 +629,7 @@ func RegisterChallengeRoutes(api fiber.Router, handler *handlers.ChallengeHandle
 func RegisterPublicEventRoutes(api fiber.Router, handler *handlers.EventHandler) {
 	api.Get("/events/:id", handler.GetPublicEvent)
 	api.Post("/events/:id/rsvp", handler.RsvpEventPublic)
+	api.Post("/events/:id/register", middleware.RateLimit(20, 60), handler.RegisterPublicEvent)
 }
 
 // RegisterPlanRoutes registers plan-related routes on the given API group.
@@ -592,10 +674,24 @@ func RegisterSupportRoutes(api fiber.Router, handler *handlers.SupportHandler) {
 	api.Get("/athlete/tickets/:id", middleware.RequireAthlete(), handler.GetAthleteTicket)
 
 	// Messages (coach, athlete, support)
-	api.Get("/tickets/:ticketId/messages", middleware.RequireAuth(""), handler.ListMessages)
-	api.Post("/tickets/:ticketId/messages", middleware.RequireAuth(""), handler.AddMessage)
-	api.Post("/tickets/:ticketId/read", middleware.RequireAuth(""), handler.MarkRead)
-	api.Get("/tickets/:ticketId/unread", middleware.RequireAuth(""), handler.GetUnreadCount)
+	api.Get("/tickets/:ticketId/messages", handler.ListMessages)
+	api.Post("/tickets/:ticketId/messages", handler.AddMessage)
+	api.Post("/tickets/:ticketId/read", handler.MarkRead)
+	api.Get("/tickets/:ticketId/unread", handler.GetUnreadCount)
+}
+
+// RegisterAdminSupportRoutes registers platform super-admin support ticket routes.
+func RegisterAdminSupportRoutes(api fiber.Router, handler *handlers.SupportHandler, allowed ...interface{}) {
+	admin := api.Group("/admin/tickets")
+	admin.Use(middleware.RequirePlatformSuperAdmin(allowed...))
+	admin.Get("/", handler.AdminListTickets)
+	admin.Post("/", handler.AdminCreateTicket)
+	admin.Get("/:ticketId", handler.AdminGetTicket)
+	admin.Get("/:ticketId/messages", handler.AdminListMessages)
+	admin.Post("/:ticketId/messages", handler.AdminAddMessage)
+	admin.Post("/:ticketId/resolve", handler.AdminResolveTicket)
+	admin.Post("/:ticketId/reopen", handler.AdminReopenTicket)
+	admin.Post("/:ticketId/read", handler.AdminMarkRead)
 }
 
 // RegisterAllyRoutes registers the Alianzas (ally network) routes on the given
@@ -726,15 +822,15 @@ func RegisterCoachPlatformSubscriptionRoutes(api fiber.Router, handler *handlers
 // Routes: GET/PUT/DELETE /coach/athletes/:id
 func RegisterCoachAthleteRoutes(api fiber.Router, handler *handlers.CoachHandler) {
 	athletes := api.Group("/coach/athletes")
-	athletes.Get("/:id", handler.GetAthleteById)
-	athletes.Put("/:id", handler.SaveAthlete)
-	athletes.Delete("/:id", handler.DeleteAthlete)
+	athletes.Get("/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetAthleteById)
+	athletes.Put("/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.SaveAthlete)
+	athletes.Delete("/:id", middleware.RequireCoach(), middleware.RequireCoachID(), handler.DeleteAthlete)
 }
 
 // RegisterCoachFormMetricsRoutes registers coach form-metrics aggregate route.
 // Route: GET /coach/form-metrics
 func RegisterCoachFormMetricsRoutes(api fiber.Router, handler *handlers.FormMetricsHandler) {
-	api.Get("/coach/form-metrics", handler.GetCoachFormMetrics)
+	api.Get("/coach/form-metrics", middleware.RequireCoach(), middleware.RequireCoachID(), handler.GetCoachFormMetrics)
 }
 
 // RegisterWompiAvailabilityRoutes registers the Wompi availability gate endpoint.
@@ -761,18 +857,22 @@ func RegisterAdminRoutes(api fiber.Router, handler *handlers.AdminHandler, allow
 	admin.Get("/settings", handler.GetSettings)
 	admin.Put("/settings", handler.PutSettings)
 	admin.Get("/settings/trm", handler.GetTRMSetting)
+
+// Comision routes (super admin)
+admin.Get("/commission-terms", handler.GetCommissionTerms)
+admin.Put("/commission-terms", handler.PutCommissionTerms)
 }
 
 // RegisterErrorRoutes registers error tracking routes on the auth-protected API group.
 // Super admin only: create, list, get, resolve errors, and stats.
-func RegisterErrorRoutes(api fiber.Router, handler *handlers.ErrorHandler) {
-	handler.RegisterErrorRoutes(api)
+func RegisterErrorRoutes(api fiber.Router, handler *handlers.ErrorHandler, superAdminIDs []string) {
+	handler.RegisterErrorRoutes(api, superAdminIDs)
 }
 
 // RegisterErrorWebhookRoutes registers public error webhook routes outside auth.
 // Used by web/mobile/cron to report errors without Clerk token.
 func RegisterErrorWebhookRoutes(app fiber.Router, handler *handlers.ErrorHandler) {
-	app.Post("/webhooks/errors", handler.CreateError)
+	app.Post("/webhooks/errors", middleware.RateLimit(30, 60), handler.CreateError)
 }
 
 // RegisterCRMRoutes registers super admin CRM routes on the auth-protected API group.

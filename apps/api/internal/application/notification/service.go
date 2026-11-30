@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	domain "github.com/innotechlabs01/mr-training-api/internal/domain/notification"
+	"github.com/innotechlabs01/mr-training-api/internal/pkg/eventbus"
 )
 
 // PushSender is the minimal contract required to deliver a notification to
@@ -22,8 +23,9 @@ type PushSender interface {
 // It depends on the notification.Repository interface and an optional PushSender,
 // making it testable with mocks.
 type Service struct {
-	repo domain.Repository
-	push PushSender
+	repo   domain.Repository
+	push   PushSender
+	outbox eventbus.OutboxWriter
 }
 
 // NewService creates a new notification application service.
@@ -32,18 +34,15 @@ func NewService(repo domain.Repository, pushSender PushSender) *Service {
 	return &Service{repo: repo, push: pushSender}
 }
 
-// RegisterDevice registers a device token for push notifications.
-// If the token already exists for this user, it updates the platform and reactivates.
-func (s *Service) RegisterDevice(ctx context.Context, userID, token, platform string) (*domain.Device, error) {
-	// Check if device already exists for this token
-	existing, err := s.repo.GetDeviceByToken(ctx, token)
-	if err == nil && existing != nil {
-		// Token already registered — update platform if changed
-		existing.Platform = platform
-		existing.IsActive = true
-		return existing, nil
-	}
+// WithOutbox configures asynchronous push notification dispatch via outbox/NATS.
+func (s *Service) WithOutbox(outbox eventbus.OutboxWriter) *Service {
+	s.outbox = outbox
+	return s
+}
 
+// RegisterDevice registers a device token for push notifications.
+// If the token already exists, it updates the user/platform and reactivates it in persistence.
+func (s *Service) RegisterDevice(ctx context.Context, userID, token, platform string) (*domain.Device, error) {
 	device := &domain.Device{
 		ID:       uuid.New().String(),
 		UserID:   userID,
@@ -52,16 +51,16 @@ func (s *Service) RegisterDevice(ctx context.Context, userID, token, platform st
 		IsActive: true,
 	}
 
-	if err := s.repo.RegisterDevice(ctx, device); err != nil {
+	if err := s.repo.RegisterOrReactivateDevice(ctx, device); err != nil {
 		return nil, fmt.Errorf("register device: %w", err)
 	}
 
 	return device, nil
 }
 
-// RemoveDevice deactivates a device token so it no longer receives push notifications.
-func (s *Service) RemoveDevice(ctx context.Context, deviceID string) error {
-	if err := s.repo.DeactivateDevice(ctx, deviceID); err != nil {
+// RemoveDevice deactivates a device token owned by userID so it no longer receives push notifications.
+func (s *Service) RemoveDevice(ctx context.Context, userID, deviceID string) error {
+	if err := s.repo.DeactivateDeviceForUser(ctx, userID, deviceID); err != nil {
 		return fmt.Errorf("remove device: %w", err)
 	}
 	return nil
@@ -94,7 +93,20 @@ func (s *Service) SendNotification(ctx context.Context, userID string, notifType
 		return nil, fmt.Errorf("save notification: %w", err)
 	}
 
-	// Push via configured sender if available
+	if s.outbox != nil {
+		ev := eventbus.NewEvent(ctx, eventbus.SubjectNotificationRequested, "notification", notification.ID, map[string]interface{}{
+			"notification_id": notification.ID,
+			"user_id":         userID,
+			"type":            notifType,
+			"title":           title,
+			"message":         message,
+			"icon":            icon,
+		}).WithTenant("", userID, "")
+		_ = s.outbox.Insert(ctx, nil, ev)
+		return notification, nil
+	}
+
+	// Synchronous fallback when outbox isn't attached.
 	if s.push != nil {
 		devices, err := s.repo.ListDevicesByUser(ctx, userID)
 		if err == nil && len(devices) > 0 {
@@ -130,9 +142,9 @@ func (s *Service) GetNotifications(ctx context.Context, userID string, page, lim
 	return notifications, total, nil
 }
 
-// MarkRead marks a single notification as read.
-func (s *Service) MarkRead(ctx context.Context, notificationID string) error {
-	if err := s.repo.MarkNotificationRead(ctx, notificationID); err != nil {
+// MarkRead marks a single notification owned by userID as read.
+func (s *Service) MarkRead(ctx context.Context, userID, notificationID string) error {
+	if err := s.repo.MarkAsRead(ctx, userID, notificationID); err != nil {
 		return fmt.Errorf("mark read: %w", err)
 	}
 	return nil

@@ -331,6 +331,7 @@ export const AthleteHealthPanels = React.memo(function AthleteHealthPanels({ ath
   if (error || !health) return null
 
   const hasAny =
+    health.devices.length > 0 ||
     health.hrv.length > 0 ||
     health.restingHr.length > 0 ||
     health.sleepLogs.length > 0 ||
@@ -481,10 +482,10 @@ function VideoEngagementPanel({ athleteId }: { athleteId: string }) {
 
   useEffect(() => {
     let cancelled = false
-    trainingApi.getVideoAnalytics()
+    trainingApi.getVideoAnalytics(athleteId)
       .then(data => {
         if (!cancelled) {
-          setAnalytics((data.analytics ?? []).filter(a => a.totalViews > 0).slice(0, 5))
+          setAnalytics((Array.isArray(data) ? data : []).filter(a => a.totalViews > 0).slice(0, 5))
         }
       })
       .catch(() => {})

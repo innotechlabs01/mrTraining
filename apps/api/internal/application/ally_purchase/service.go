@@ -5,7 +5,11 @@ package ally_purchase
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -17,6 +21,7 @@ import (
 	commissionentrydomain "github.com/innotechlabs01/mr-training-api/internal/domain/commission_entry"
 	runningapp "github.com/innotechlabs01/mr-training-api/internal/application/running"
 	"github.com/innotechlabs01/mr-training-api/internal/errors"
+	"github.com/innotechlabs01/mr-training-api/internal/pkg/eventbus"
 )
 
 // Service orchestrates ally product purchases.
@@ -26,7 +31,21 @@ type Service struct {
 	allyRepo            allydomain.Repository
 	opsRepo             allyopsdomain.Repository
 	commissionEntryRepo commissionentrydomain.Repository
+	outbox              eventbus.OutboxWriter
+	db                  *sql.DB
 	log                 *zap.Logger
+}
+
+// WithOutbox configures domain event publication for accrued ally commissions.
+func (s *Service) WithOutbox(outbox eventbus.OutboxWriter) *Service {
+	s.outbox = outbox
+	return s
+}
+
+// WithDB attaches a SQL connection to resolve default platform ally commission settings.
+func (s *Service) WithDB(db *sql.DB) *Service {
+	s.db = db
+	return s
 }
 
 // NewService creates a new ally_purchase service.
@@ -105,10 +124,32 @@ func (s *Service) CreateAllyPurchase(ctx context.Context, in CreateAllyPurchaseI
 		return nil, fmt.Errorf("no active coach-ally relationship: %w", err)
 	}
 
-	// 4. Get the active commission agreement
+	// 4. Get the active commission agreement (fallback to Super Admin allyDefaultCommissionPct if none exists)
 	agreementID, rateBps, fixedAmountCents, agreementVersion, err := s.commissionEntryRepo.GetActiveAgreement(ctx, relationshipID)
 	if err != nil {
-		return nil, fmt.Errorf("no active commission agreement: %w", err)
+		pct := 10.0
+		if s.db != nil {
+			var vBytes []byte
+			if qErr := s.db.QueryRowContext(ctx, `SELECT value FROM platform_settings WHERE key = 'allyDefaultCommissionPct'`).Scan(&vBytes); qErr == nil {
+				var raw interface{}
+				if json.Unmarshal(vBytes, &raw) == nil {
+					switch v := raw.(type) {
+					case float64:
+						pct = v
+					case int:
+						pct = float64(v)
+					case string:
+						if parsed, pErr := strconv.ParseFloat(strings.TrimSpace(v), 64); pErr == nil {
+							pct = parsed
+						}
+					}
+				}
+			}
+		}
+		agreementID = "default-platform-ally-agreement"
+		rateBps = int64(pct * 100)
+		fixedAmountCents = 0
+		agreementVersion = 1
 	}
 
 	// 5. Calculate commission
@@ -159,20 +200,26 @@ func (s *Service) CreateAllyPurchase(ctx context.Context, in CreateAllyPurchaseI
 		return nil, fmt.Errorf("create commission entry: %w", err)
 	}
 
-	// 9. Publish SSE event for the coach
+	// 9. Publish SSE event + optional outbox event for the coach
+	eventPayload := map[string]interface{}{
+		"coach_id":            coachID,
+		"ally_id":             product.AllyID,
+		"athlete_id":          in.AthleteID,
+		"operation_id":        op.ID,
+		"commission_entry_id": commission.ID,
+		"amount_cents":        amountCents,
+		"currency":            product.Currency,
+		"created_at":          now,
+	}
+	if s.outbox != nil {
+		ev := eventbus.NewEvent(ctx, eventbus.SubjectEarningsCommissioned, "commission_entry", commission.ID, eventPayload).
+			WithTenant(coachID, in.AthleteID, "")
+		_ = s.outbox.Insert(ctx, nil, ev)
+	}
 	runningapp.DefaultHub.Publish(runningapp.Event{
 		WorkoutID: coachID,
 		Type:      "earnings.new_commission",
-		Payload: map[string]interface{}{
-			"coach_id":            coachID,
-			"ally_id":             product.AllyID,
-			"athlete_id":          in.AthleteID,
-			"operation_id":        op.ID,
-			"commission_entry_id": commission.ID,
-			"amount_cents":        amountCents,
-			"currency":            product.Currency,
-			"created_at":          now,
-		},
+		Payload:   eventPayload,
 	})
 
 	s.log.Info("ally purchase completed",

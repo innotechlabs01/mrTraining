@@ -1,6 +1,6 @@
 {
   "name": "@mrtraining/mobile",
-  "version": "1.0.0",
+  "version": "0.0.4",
   "main": "index.ts",
   "packageManager": "npm@10.9.0",
   "scripts": {
@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest --passWithNoTests",
-    "lint": "eslint src --ext .ts,.tsx",
+    "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "bundle:visualize": "npx react-native-bundle-visualizer"
   },
@@ -20,6 +20,9 @@
     "@mapbox/polyline": "^1.2.1",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/netinfo": "^12.0.1",
+    "@react-native-firebase/app": "27.2.0",
+    "@react-native-firebase/crashlytics": "27.2.0",
+    "@react-native-firebase/perf": "27.2.0",
     "@react-native-picker/picker": "^2.11.4",
     "@react-native-vector-icons/ionicons": "^13.1.5",
     "@react-native/jest-preset": "^0.86.3",
@@ -34,6 +37,7 @@
     "expo-auth-session": "~57.0.15",
     "expo-background-fetch": "~57.0.21",
     "expo-battery": "~57.0.3",
+    "expo-build-properties": "~57.0.24",
     "expo-constants": "~57.0.21",
     "expo-crypto": "~57.0.4",
     "expo-dev-client": "~57.0.20",
@@ -88,6 +92,8 @@
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^29.5.14",
     "@types/react": "19.1.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~57.0.2",
     "jest": "~29.7.0",
     "jest-expo": "~57.0.6",
     "react-dom": "^19.2.3",
@@ -96,6 +102,9 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7"
   },
   "expo": {
     "install": {

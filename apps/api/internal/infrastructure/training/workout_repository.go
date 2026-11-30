@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/innotechlabs01/mr-training-api/internal/domain/training"
@@ -32,9 +33,9 @@ func (r *WorkoutRepository) SetExecutor(exec database.Executor) {
 
 // WithExecutor returns a new Repository instance sharing the same connection
 // pool but using the given executor for all queries.
-func (r *WorkoutRepository) WithExecutor(exec database.Executor) *WorkoutRepository {
+func (r *WorkoutRepository) WithExecutor(exec database.Executor) training.WorkoutRepository {
 	return &WorkoutRepository{
-		db:  r.db,
+		db:   r.db,
 		exec: exec,
 	}
 }
@@ -109,18 +110,26 @@ func (r *WorkoutRepository) GetTemplate(ctx context.Context, id string) (*traini
 
 // CreateTemplate inserts a new workout template with its exercises.
 func (r *WorkoutRepository) CreateTemplate(ctx context.Context, t *training.WorkoutTemplate) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
+	var tx *sql.Tx
+	ownTx := false
+	if existingTx, ok := r.exec.(*sql.Tx); ok {
+		tx = existingTx
+	} else {
+		var err error
+		tx, err = r.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("failed to begin transaction: %w", err)
+		}
+		defer tx.Rollback()
+		ownTx = true
 	}
-	defer tx.Rollback()
 
 	var estimatedDuration sql.NullInt64
 	if t.EstimatedDurationMinutes != nil {
 		estimatedDuration = sql.NullInt64{Int64: int64(*t.EstimatedDurationMinutes), Valid: true}
 	}
 
-	_, err = tx.ExecContext(ctx,
+	_, err := tx.ExecContext(ctx,
 		`INSERT INTO workout_templates (id, coach_id, name, description, goal, estimated_duration_minutes)
 		 VALUES ($1, $2, $3, $4, $5, $6)`,
 		t.ID, t.CoachID, t.Name, t.Description, t.Goal, estimatedDuration)
@@ -134,16 +143,27 @@ func (r *WorkoutRepository) CreateTemplate(ctx context.Context, t *training.Work
 		}
 	}
 
-	return tx.Commit()
+	if ownTx {
+		return tx.Commit()
+	}
+	return nil
 }
 
 // UpdateTemplate updates an existing workout template and replaces its exercises.
 func (r *WorkoutRepository) UpdateTemplate(ctx context.Context, t *training.WorkoutTemplate) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
+	var tx *sql.Tx
+	ownTx := false
+	if existingTx, ok := r.exec.(*sql.Tx); ok {
+		tx = existingTx
+	} else {
+		var err error
+		tx, err = r.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("failed to begin transaction: %w", err)
+		}
+		defer tx.Rollback()
+		ownTx = true
 	}
-	defer tx.Rollback()
 
 	var estimatedDuration sql.NullInt64
 	if t.EstimatedDurationMinutes != nil {
@@ -176,7 +196,10 @@ func (r *WorkoutRepository) UpdateTemplate(ctx context.Context, t *training.Work
 		}
 	}
 
-	return tx.Commit()
+	if ownTx {
+		return tx.Commit()
+	}
+	return nil
 }
 
 // AssignWorkout assigns a workout template to an athlete.
@@ -332,7 +355,7 @@ func (r *WorkoutRepository) LogWorkoutSet(ctx context.Context, set *training.Wor
 	// Insert the set log
 	set.ID = generateID()
 	set.SessionID = sessionID
-	set.LoggedAt = "NOW()"
+	set.LoggedAt = time.Now().UTC().Format(time.RFC3339)
 
 	var weightKg, rir, rpe, speed sql.NullFloat64
 	if set.WeightKg != 0 {
@@ -378,11 +401,41 @@ func (r *WorkoutRepository) LogWorkoutSet(ctx context.Context, set *training.Wor
 		return nil, fmt.Errorf("failed to log workout set: %w", err)
 	}
 
+	// Update progress and current_exercise_index in PostgreSQL so any app update or device
+	// switch can resume the session directly from the database without losing progress.
+	var totalPrescribedSets int
+	_ = tx.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(sets), 0) FROM workout_exercises WHERE workout_id = $1`,
+		workoutID).Scan(&totalPrescribedSets)
+
+	var completedSetsCount int
+	_ = tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM workout_set_logs WHERE session_id = $1 AND completed = 1`,
+		sessionID).Scan(&completedSetsCount)
+
+	var exSortOrder int
+	_ = tx.QueryRowContext(ctx,
+		`SELECT COALESCE(sort_order, 0) FROM workout_exercises WHERE id = $1`,
+		set.ExerciseID).Scan(&exSortOrder)
+
+	_, _ = tx.ExecContext(ctx,
+		`UPDATE workout_session_logs SET current_exercise_index = $1 WHERE id = $2`,
+		exSortOrder, sessionID)
+
+	if totalPrescribedSets > 0 {
+		progress := float64(completedSetsCount) / float64(totalPrescribedSets)
+		if progress > 1 {
+			progress = 1
+		}
+		_, _ = tx.ExecContext(ctx,
+			`UPDATE assigned_workouts SET progress = $1, updated_at = NOW() WHERE id = $2`,
+			progress, workoutID)
+	}
+
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("failed to commit set log: %w", err)
 	}
 
-	set.LoggedAt = ""
 	return set, nil
 }
 
@@ -480,13 +533,15 @@ func (r *WorkoutRepository) insertTemplateExercise(ctx context.Context, tx *sql.
 		speed = sql.NullFloat64{Float64: ex.Speed, Valid: true}
 	}
 
-	var repsMin, repsMax, durationSec sql.NullInt64
+	repsMin := 0
 	if ex.RepsMin != nil {
-		repsMin = sql.NullInt64{Int64: int64(*ex.RepsMin), Valid: true}
+		repsMin = *ex.RepsMin
 	}
+	repsMax := 0
 	if ex.RepsMax != nil {
-		repsMax = sql.NullInt64{Int64: int64(*ex.RepsMax), Valid: true}
+		repsMax = *ex.RepsMax
 	}
+	var durationSec sql.NullInt64
 	if ex.DurationSeconds != 0 {
 		durationSec = sql.NullInt64{Int64: int64(ex.DurationSeconds), Valid: true}
 	}
@@ -539,11 +594,66 @@ func (r *WorkoutRepository) GetAssignedWorkoutDetail(ctx context.Context, id str
 		return nil, err
 	}
 
+	var loggedSets []training.WorkoutSet
+	if session != nil {
+		loggedSets, _ = r.getLoggedSetsBySession(ctx, session.ID)
+	}
+
 	return &training.WorkoutDetail{
-		Workout:   aw,
-		Exercises: exercises,
-		Session:   session,
+		Workout:    aw,
+		Exercises:  exercises,
+		Session:    session,
+		LoggedSets: loggedSets,
 	}, nil
+}
+
+// getLoggedSetsBySession returns all logged sets for a given workout session ordered by logged_at.
+func (r *WorkoutRepository) getLoggedSetsBySession(ctx context.Context, sessionID string) ([]training.WorkoutSet, error) {
+	rows, err := r.exec.QueryContext(ctx,
+		`SELECT id, session_id, exercise_id, set_index, weight_kg, reps, completed,
+		 phase, rir, rpe, sec, speed, skipped
+		 FROM workout_set_logs
+		 WHERE session_id = $1
+		 ORDER BY set_index ASC, logged_at ASC`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	sets := make([]training.WorkoutSet, 0)
+	for rows.Next() {
+		var s training.WorkoutSet
+		var weightKg, rir, rpe, speed sql.NullFloat64
+		var duration sql.NullInt64
+		var phase sql.NullString
+		var completed, skipped int
+		if err := rows.Scan(&s.ID, &s.SessionID, &s.ExerciseID, &s.SetIndex,
+			&weightKg, &s.Reps, &completed, &phase, &rir, &rpe, &duration, &speed, &skipped); err != nil {
+			return nil, err
+		}
+		s.Completed = completed == 1
+		s.Skipped = skipped == 1
+		if weightKg.Valid {
+			s.WeightKg = weightKg.Float64
+		}
+		if phase.Valid {
+			s.Phase = phase.String
+		}
+		if rir.Valid {
+			s.RIR = rir.Float64
+		}
+		if rpe.Valid {
+			s.RPE = rpe.Float64
+		}
+		if duration.Valid {
+			s.Duration = int(duration.Int64)
+		}
+		if speed.Valid {
+			s.Speed = speed.Float64
+		}
+		sets = append(sets, s)
+	}
+	return sets, nil
 }
 
 // findLatestSession returns the most recent in-progress session for a workout, or nil if none.
@@ -666,15 +776,20 @@ func (r *WorkoutRepository) GetWorkoutSession(ctx context.Context, sessionID, at
 	return s, nil
 }
 
-// CreateWorkoutSession creates a new workout session for an athlete.
+// CreateWorkoutSession creates a new workout session for an athlete, or returns the existing active session if one is already in progress.
 func (r *WorkoutRepository) CreateWorkoutSession(ctx context.Context, workoutID, athleteID string) (*training.WorkoutSession, error) {
+	existing, err := r.findLatestSession(ctx, workoutID)
+	if err == nil && existing != nil && existing.AthleteID == athleteID && !existing.Completed {
+		return existing, nil
+	}
+
 	session := &training.WorkoutSession{
 		ID:        generateID(),
 		WorkoutID: workoutID,
 		AthleteID: athleteID,
 	}
 
-	_, err := r.exec.ExecContext(ctx,
+	_, err = r.exec.ExecContext(ctx,
 		`INSERT INTO workout_session_logs
 		 (id, workout_id, athlete_id, started_at, completed, current_exercise_index, duration_seconds)
 		 VALUES ($1, $2, $3, NOW(), 0, 0, 0)`,
@@ -686,8 +801,13 @@ func (r *WorkoutRepository) CreateWorkoutSession(ctx context.Context, workoutID,
 	return session, nil
 }
 
-// CompleteSession marks a session as completed with the given duration.
+// CompleteSession marks a session as completed with the given duration and marks the assigned workout completed.
 func (r *WorkoutRepository) CompleteSession(ctx context.Context, sessionID, athleteID string, durationSeconds int) error {
+	var workoutID string
+	_ = r.exec.QueryRowContext(ctx,
+		`SELECT workout_id FROM workout_session_logs WHERE id = $1 AND athlete_id = $2`,
+		sessionID, athleteID).Scan(&workoutID)
+
 	result, err := r.exec.ExecContext(ctx,
 		`UPDATE workout_session_logs
 		 SET completed = 1, completed_at = NOW(), duration_seconds = $1
@@ -702,6 +822,12 @@ func (r *WorkoutRepository) CompleteSession(ctx context.Context, sessionID, athl
 	}
 	if rows == 0 {
 		return errors.NotFound("WorkoutSession", sessionID)
+	}
+
+	if workoutID != "" {
+		_, _ = r.exec.ExecContext(ctx,
+			`UPDATE assigned_workouts SET status = 'completed', progress = 1.0, updated_at = NOW() WHERE id = $1`,
+			workoutID)
 	}
 	return nil
 }
@@ -803,20 +929,23 @@ func (r *WorkoutRepository) DeleteAssignedWorkout(ctx context.Context, id string
 	return tx.Commit()
 }
 
-// DeleteTemplate deletes a workout template and its exercises.
-func (r *WorkoutRepository) DeleteTemplate(ctx context.Context, id string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
+// usesInjectedExecutor reports whether r.exec is a transaction or non-pool executor
+// injected via SetExecutor/WithExecutor (such as *sql.Tx from a UnitOfWork).
+func (r *WorkoutRepository) usesInjectedExecutor() bool {
+	if r.exec == nil {
+		return false
 	}
-	defer tx.Rollback()
+	_, isPool := r.exec.(*sql.DB)
+	return !isPool
+}
 
-	_, err = tx.ExecContext(ctx, `DELETE FROM workout_template_exercises WHERE template_id = $1`, id)
+func (r *WorkoutRepository) deleteTemplateWithExec(ctx context.Context, exec database.Executor, id string) error {
+	_, err := exec.ExecContext(ctx, `DELETE FROM workout_template_exercises WHERE template_id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete template exercises: %w", err)
 	}
 
-	result, err := tx.ExecContext(ctx, `DELETE FROM workout_templates WHERE id = $1`, id)
+	result, err := exec.ExecContext(ctx, `DELETE FROM workout_templates WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete template: %w", err)
 	}
@@ -826,6 +955,29 @@ func (r *WorkoutRepository) DeleteTemplate(ctx context.Context, id string) error
 	}
 	if rows == 0 {
 		return errors.NotFound("WorkoutTemplate", id)
+	}
+	return nil
+}
+
+// DeleteTemplate deletes a workout template and its exercises.
+// When an executor (such as a UnitOfWork *sql.Tx) has been injected, it runs
+// via r.exec so PostgreSQL RLS policies apply.
+func (r *WorkoutRepository) DeleteTemplate(ctx context.Context, id string) error {
+	if r.usesInjectedExecutor() {
+		return r.deleteTemplateWithExec(ctx, r.exec, id)
+	}
+	if r.db == nil {
+		return fmt.Errorf("database unavailable")
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	if err := r.deleteTemplateWithExec(ctx, tx, id); err != nil {
+		return err
 	}
 
 	return tx.Commit()

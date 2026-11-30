@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
 import {
   Plus, Search, ChevronLeft,
-  MessageSquare, Send, Image, X, CheckCheck, RotateCcw, AlertCircle,
+  MessageSquare, Send, Image as ImageIcon, X, CheckCheck, RotateCcw, AlertCircle,
   CircleDot, CheckCircle2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SignedMediaImg } from '@/components/media/SignedMedia';
 import {
   EmptyState,
   Modal,
@@ -91,23 +92,13 @@ export default function AdminTicketsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const superAdminIds = (process.env.NEXT_PUBLIC_SUPER_ADMIN_CLERK_IDS || '').split(',').filter(Boolean);
-  const isSuperAdmin = user?.id && superAdminIds.includes(user.id);
-
-  useEffect(() => {
-    if (isLoaded && user) {
-      if (!isSuperAdmin) {
-        router.push('/coach');
-        return;
-      }
-      loadTickets();
-    }
-  }, [user, isSuperAdmin, router]);
-
+  const metadataRole = (user?.publicMetadata as Record<string, unknown> | undefined)?.role;
+  const isSuperAdmin = (!!user && superAdminIds.includes(user.id)) || metadataRole === 'super_admin';
   const isLoaded = !!user;
 
-  async function loadTickets() {
+  const loadTickets = useCallback(async () => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets`);
+      const res = await fetch('/api/v1/admin/tickets', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setTickets(Array.isArray(data) ? data : (data.data || []));
@@ -117,7 +108,17 @@ export default function AdminTicketsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (isLoaded && user) {
+      if (!isSuperAdmin) {
+        router.push('/coach');
+        return;
+      }
+      loadTickets();
+    }
+  }, [isLoaded, user, isSuperAdmin, router, loadTickets]);
 
   const sorted = useMemo(
     () => [...tickets].sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -135,13 +136,13 @@ export default function AdminTicketsPage() {
     if (!selectedId && visible[0]) setSelectedId(visible[0].id);
   }, [visible, selectedId]);
 
-  const openCount = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
+  const _openCount = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
   const nextNum = Math.max(0, ...tickets.map((t) => t.ticket_number)) + 1;
 
   const addMessage = useCallback(async (body: string, imageUrl?: string) => {
     if (!selected) return;
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets/${selected.id}/messages`, {
+      const res = await fetch(`/api/v1/admin/tickets/${selected.id}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body, image_url: imageUrl }),
@@ -158,7 +159,7 @@ export default function AdminTicketsPage() {
 
   const resolveTicket = useCallback(async (ticketId: string) => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets/${ticketId}/resolve`, {
+      const res = await fetch(`/api/v1/admin/tickets/${ticketId}/resolve`, {
         method: 'POST',
       });
       if (res.ok) {
@@ -171,7 +172,7 @@ export default function AdminTicketsPage() {
 
   const reopenTicket = useCallback(async (ticketId: string) => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets/${ticketId}/reopen`, {
+      const res = await fetch(`/api/v1/admin/tickets/${ticketId}/reopen`, {
         method: 'POST',
       });
       if (res.ok) {
@@ -182,10 +183,10 @@ export default function AdminTicketsPage() {
     }
   }, [loadTickets]);
 
-  const markAsRead = useCallback(async () => {
+  const _markAsRead = useCallback(async () => {
     if (!selected) return;
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets/${selected.id}/read`, {
+      await fetch(`/api/v1/admin/tickets/${selected.id}/read`, {
         method: 'POST',
       });
     } catch (err) {
@@ -208,7 +209,7 @@ export default function AdminTicketsPage() {
     image_url?: string;
   }) => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets`, {
+      const res = await fetch('/api/v1/admin/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -367,7 +368,7 @@ function TicketDetail({
   onBack,
   onResolve,
   onReopen,
-  onReply,
+  onReply: _onReply,
   reply,
   setReply,
   img,
@@ -393,7 +394,7 @@ function TicketDetail({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages.length]);
+  }, [messages.length, scrollRef]);
 
   return (
     <div className="flex h-full flex-col">
@@ -475,7 +476,7 @@ function TicketDetail({
               </div>
               {m.body && <p className="whitespace-pre-wrap text-sm text-text-primary">{m.body}</p>}
               {m.image_url && (
-                <img
+                <SignedMediaImg
                   src={m.image_url}
                   alt="Adjunto"
                   className="mt-2 max-h-48 rounded-lg border border-surface-6 object-cover"
@@ -500,23 +501,27 @@ function TicketDetail({
               className="shrink-0 rounded-xl border border-surface-6 bg-surface-1 p-2.5 text-text-secondary transition-colors hover:bg-surface-2"
               title="Adjuntar imagen"
             >
-              <Image size={18} />
+              <ImageIcon size={18} />
             </button>
             <input
               ref={fileRef}
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                if (file.size > 1_500_000) {
-                  alert('Imagen muy pesada (máx 1.5 MB). Usa una captura más ligera.');
+                if (file.size > 10 * 1024 * 1024) {
+                  alert('Imagen muy pesada (máx 10 MB).');
                   return;
                 }
-                const reader = new FileReader();
-                reader.onload = () => setImg(reader.result as string);
-                reader.readAsDataURL(file);
+                try {
+                  const { uploadMediaToR2 } = await import('@/lib/media/r2-upload');
+                  const res = await uploadMediaToR2(file, 'support_attachment');
+                  setImg(res.mediaRef);
+                } catch (err) {
+                  alert(err instanceof Error ? err.message : 'Error subiendo imagen');
+                }
               }}
             />
             <textarea
@@ -542,7 +547,8 @@ function TicketDetail({
           </div>
           {img && (
             <div className="mt-2 flex items-center gap-2 rounded-lg border border-surface-6 bg-surface-1 p-2">
-              <img src={img} alt="preview" className="h-12 w-12 rounded object-cover" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <SignedMediaImg src={img} alt="preview" className="h-12 w-12 rounded object-cover" />
               <span className="flex-1 truncate text-xs text-text-secondary">Imagen lista para enviar</span>
               <button onClick={() => setImg(undefined)} className="text-text-secondary hover:text-text-primary">
                 <X size={15} />
@@ -674,28 +680,33 @@ function NewTicketModal({
               onClick={() => fileRef.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-surface-6 bg-surface-1 py-2 text-xs font-medium text-brand-primary transition-colors hover:bg-surface-2"
             >
-              <Image size={15} /> Adjuntar imagen
+              <ImageIcon size={15} /> Adjuntar imagen
             </button>
             <input
               ref={fileRef}
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                if (file.size > 1_500_000) {
-                  alert('Imagen muy pesada (máx 1.5 MB).');
+                if (file.size > 10 * 1024 * 1024) {
+                  alert('Imagen muy pesada (máx 10 MB).');
                   return;
                 }
-                const reader = new FileReader();
-                reader.onload = () => setImg(reader.result as string);
-                reader.readAsDataURL(file);
+                try {
+                  const { uploadMediaToR2 } = await import('@/lib/media/r2-upload');
+                  const res = await uploadMediaToR2(file, 'support_attachment');
+                  setImg(res.mediaRef);
+                } catch (err) {
+                  alert(err instanceof Error ? err.message : 'Error subiendo imagen');
+                }
               }}
             />
             {img && (
               <div className="flex items-center gap-2 rounded-lg border border-surface-6 bg-surface-1 p-1.5">
-                <img src={img} alt="preview" className="h-9 w-9 rounded object-cover" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <SignedMediaImg src={img} alt="preview" className="h-9 w-9 rounded object-cover" />
                 <button onClick={() => setImg(undefined)} className="text-text-secondary hover:text-text-primary">
                   <X size={14} />
                 </button>
@@ -719,7 +730,7 @@ function useTicketMessages(ticketId: string) {
     if (!ticketId) return;
     let cancelled = false;
     setLoading(true);
-    fetch(`${process.env.NEXT_PUBLIC_GO_API_URL || ''}/api/v1/admin/tickets/${ticketId}/messages`)
+    fetch(`/api/v1/admin/tickets/${ticketId}/messages`, { cache: 'no-store' })
       .then(res => res.ok ? res.json() : [])
       .then(data => {
         if (!cancelled) setData(Array.isArray(data) ? data : (data.data || []));

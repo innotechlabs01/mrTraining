@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '@clerk/nextjs';
+import { useAuth, useSignIn, useUser } from '@clerk/nextjs';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { AuthShell } from '@/features/auth/components/AuthShell';
 import { PlanSummaryCard } from '@/features/auth/components/PlanSummaryCard';
@@ -40,13 +40,21 @@ function PaymentSuccessContent() {
  */
 function CheckoutClaim({ checkoutId }: { checkoutId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const transactionId = searchParams.get('id');
+  const emailParam = searchParams.get('email') ?? '';
   const { isSignedIn, isLoaded } = useAuth();
+  const { signIn, setActive, isLoaded: isSignInLoaded } = useSignIn();
+  const { user } = useUser();
   const [status, setStatus] = useState<ClaimStatus>('checking');
   const [error, setError] = useState('');
+  const [attemptCount, setAttemptCount] = useState(1);
 
-  const claim = useCallback(async () => {
+  const claim = useCallback(async (currentAttempt = 1) => {
     setStatus('claiming');
     setError('');
+    setAttemptCount(currentAttempt);
+
     try {
       const res = await fetch(`/api/checkout/${encodeURIComponent(checkoutId)}/claim`, {
         method: 'POST',
@@ -55,7 +63,25 @@ function CheckoutClaim({ checkoutId }: { checkoutId: string }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error ?? 'No se pudo activar tu plan');
+        const errorMsg = data.error ?? 'No se pudo activar tu plan';
+        const isPendingConfirmation =
+          res.status === 409 ||
+          errorMsg.toLowerCase().includes('not been confirmed') ||
+          errorMsg.toLowerCase().includes('confirmad');
+
+        if (isPendingConfirmation && currentAttempt < 5) {
+          setTimeout(() => {
+            void claim(currentAttempt + 1);
+          }, 2000);
+          return;
+        }
+
+        throw new Error(errorMsg);
+      }
+
+      // Reload Clerk user session so the coach role and publicMetadata are active immediately
+      if (user) {
+        await user.reload().catch(() => {});
       }
 
       const planId = data.plan_id ? `?plan=${encodeURIComponent(data.plan_id)}` : '';
@@ -64,16 +90,75 @@ function CheckoutClaim({ checkoutId }: { checkoutId: string }) {
       setError(err instanceof Error ? err.message : 'No se pudo activar tu plan');
       setStatus('error');
     }
-  }, [checkoutId, router]);
+  }, [checkoutId, router, user]);
+
+  const verifyAndSignIn = useCallback(async (attempt = 1) => {
+    setStatus('claiming');
+    setError('');
+    setAttemptCount(attempt);
+
+    try {
+      const res = await fetch(`/api/checkout/${encodeURIComponent(checkoutId)}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transaction_id: transactionId,
+          email: emailParam,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error ?? 'No se pudo verificar el pago');
+      }
+
+      if (data.status === 'PENDING') {
+        if (attempt < 10) {
+          setTimeout(() => {
+            void verifyAndSignIn(attempt + 1);
+          }, 2000);
+          return;
+        }
+        throw new Error('Tu pago sigue pendiente de confirmación. Intenta de nuevo en unos segundos.');
+      }
+
+      if (data.status !== 'APPROVED') {
+        throw new Error(data.message ?? 'La transacción fue rechazada.');
+      }
+
+      if (isSignedIn) {
+        void claim(1);
+        return;
+      }
+
+      if (!signIn || !setActive || !data.sign_in_token) {
+        throw new Error('No se pudo iniciar sesión automáticamente.');
+      }
+
+      const signInRes = await signIn.create({
+        strategy: 'ticket',
+        ticket: data.sign_in_token,
+      });
+      await setActive({ session: signInRes.createdSessionId });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo verificar el pago');
+      setStatus('error');
+    }
+  }, [checkoutId, transactionId, emailParam, isSignedIn, signIn, setActive, claim]);
 
   useEffect(() => {
     if (!isLoaded) return;
+    if (transactionId) {
+      if (isSignedIn || isSignInLoaded) {
+        void verifyAndSignIn(1);
+      }
+      return;
+    }
     if (!isSignedIn) {
       setStatus('needs-account');
       return;
     }
-    void claim();
-  }, [isLoaded, isSignedIn, claim]);
+    void claim(1);
+  }, [isLoaded, isSignedIn, isSignInLoaded, transactionId, verifyAndSignIn, claim]);
 
   if (status === 'needs-account') {
     return (
@@ -84,19 +169,23 @@ function CheckoutClaim({ checkoutId }: { checkoutId: string }) {
             Tu pago está confirmado. Creá tu cuenta para activar el plan y empezar.
           </p>
         </div>
-        <SignUpForm onSuccess={() => void claim()} />
+        <SignUpForm onSuccess={() => void claim(1)} />
       </div>
     );
   }
 
   if (status === 'error') {
-    return <ErrorState message={error} onRetry={() => void claim()} />;
+    return <ErrorState message={error} onRetry={() => void claim(1)} />;
   }
 
   return (
     <div className="flex flex-col items-center gap-3 py-6 text-center" aria-live="polite">
       <Loader2 className="h-6 w-6 animate-spin text-brand-primary" aria-hidden="true" />
-      <p className="text-body-sm text-text-secondary">Activando tu plan...</p>
+      <p className="text-body-sm text-text-secondary">
+        {attemptCount > 1
+          ? `Confirmando la transacción con la pasarela de pagos (verificación ${attemptCount} de 5)...`
+          : 'Activando tu plan...'}
+      </p>
     </div>
   );
 }

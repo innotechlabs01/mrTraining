@@ -1,6 +1,21 @@
 import axios, { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { getClerkToken, refreshClerkToken } from '../auth/clerk';
 import Constants from 'expo-constants';
+import {
+  CircuitBreaker,
+  CircuitBreakerOpenError,
+  computeBackoffMs,
+  createCorrelationId,
+  createIdempotencyKey,
+  defaultMobileApiBreaker,
+  isCircuitBreakerOpenError,
+  isRetryableAxiosConfig,
+  isTransientAxiosError,
+  setHeaderIfMissing,
+  sleepMs,
+} from './resilience';
+
+export { CircuitBreaker, CircuitBreakerOpenError, defaultMobileApiBreaker };
 
 // Backend authority: Go API (apps/api) is the SINGLE source of truth.
 // All business logic goes through Go API (/api/v1/*).
@@ -9,7 +24,7 @@ import Constants from 'expo-constants';
 // .env) > app.json extra.goApiUrl (dev LAN default) > localhost. Production
 // builds MUST define EXPO_PUBLIC_GO_API_URL — the LAN IP in app.json is only
 // reachable on the developer's network.
-const GO_API_URL: string =
+export const GO_API_URL: string =
   process.env.EXPO_PUBLIC_GO_API_URL ??
   Constants.expoConfig?.extra?.goApiUrl ??
   'http://localhost:9090';
@@ -25,38 +40,32 @@ const GO_API_PATH_MAP: Record<string, string> = {
   '/athlete/health/metrics': '/health/metrics',
   '/athlete/health/sleep': '/health/sleep',
   '/athlete/health/devices': '/health/devices',
+  '/athlete/progress/summary': '/progress/summary',
+  '/athlete/running': '/running',
   '/athlete/workouts': '/workouts',
   '/athlete/checkin': '/athletes/checkin',
   '/athlete/checkins': '/athletes/checkins',
   '/athlete/sessions': '/athletes/sessions',
   '/athlete/events': '/athletes/events',
+  '/athlete/membership/status': '/athletes/membership/status',
+  '/athlete/membership/plans': '/athletes/membership/plans',
   '/athlete/membership': '/memberships',
   '/athlete/notifications': '/notifications',
   '/athlete/push-tokens': '/devices',
   '/athlete/tickets': '/athlete/tickets',
   '/athlete/tickets/create': '/athlete/tickets',
   '/tickets': '/tickets',
-  '/tickets/:id': '/tickets/:id',
-  '/tickets/:id/messages': '/tickets/:id/messages',
-  '/tickets/:id/read': '/tickets/:id/read',
-  '/tickets/:id/unread': '/tickets/:id/unread',
-  // Coach endpoints for athlete running data
-  '/coach/athletes/:id/running/sessions': '/coach/athletes/:id/running/sessions',
-  '/coach/athletes/:id/running/stats': '/coach/athletes/:id/running/stats',
-  '/coach/athletes/:id/running/weekly-trend': '/coach/athletes/:id/running/weekly-trend',
-  '/coach/athletes/:id/running/export': '/coach/athletes/:id/running/export',
-  // Running workout completion
-  '/workouts/:id/complete-running': '/workouts/:id/complete-running',
-  '/workouts/:id/running-complete': '/workouts/:id/running-complete',
   // Structured running workouts (templates, assignments, guided sessions)
   '/running/workouts/templates': '/running/workouts/templates',
   '/running/workouts/assignments': '/running/workouts/assignments',
   '/running/workouts/sessions/start': '/running/workouts/sessions/start',
-  '/running/workouts/sessions/:id/complete': '/running/workouts/sessions/:id/complete',
-  '/running/workouts/sessions/:id': '/running/workouts/sessions/:id',
-  '/running/workouts/sessions/:id/live-location': '/running/workouts/sessions/:id/live-location',
-  '/running/workouts/sessions/:id/progress': '/running/workouts/sessions/:id/progress',
 };
+
+// Pre-sorted longest-first so specific sub-paths (e.g. /athlete/membership/status)
+// always win over shorter parent prefixes (e.g. /athlete/membership).
+const GO_API_PATH_ENTRIES: [string, string][] = Object.entries(GO_API_PATH_MAP).sort(
+  ([a], [b]) => b.length - a.length,
+);
 
 // Paths that stay in Next.js (not in Go API)
 // All main endpoints are now in Go API
@@ -66,7 +75,7 @@ const NEXTJS_ONLY_PATHS: string[] = [];
  * Transform mobile path to Go API path.
  * If path is in NEXTJS_ONLY, returns null (use nextClient).
  */
-function toGoApiPath(path: string): string | null {
+export function toGoApiPath(path: string): string | null {
   // Check if this is a Next.js-only path
   if (NEXTJS_ONLY_PATHS.some(p => path.startsWith(p))) {
     return null;
@@ -75,8 +84,8 @@ function toGoApiPath(path: string): string | null {
   if (GO_API_PATH_MAP[path]) {
     return GO_API_PATH_MAP[path];
   }
-  // Check prefix match (for paths with query params or IDs)
-  for (const [mobilePath, goPath] of Object.entries(GO_API_PATH_MAP)) {
+  // Check prefix match longest-first (for paths with query params or IDs)
+  for (const [mobilePath, goPath] of GO_API_PATH_ENTRIES) {
     if (path.startsWith(mobilePath + '/') || path.startsWith(mobilePath + '?')) {
       return path.replace(mobilePath, goPath);
     }
@@ -107,18 +116,52 @@ const nextClient: AxiosInstance = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Shared auth interceptor for both clients
-const setupAuthInterceptor = (client: AxiosInstance) => {
+const nextClientBreaker = new CircuitBreaker({
+  name: 'mobile_next_api',
+  failureThreshold: 5,
+  resetTimeoutMs: 30_000,
+  halfOpenMaxCalls: 2,
+});
+
+const MUTABLE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const MAX_TRANSIENT_RETRIES = 2;
+
+interface ResilientRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+  _transientRetryCount?: number;
+}
+
+// Shared auth & resilience interceptor for API clients
+export const setupAuthInterceptor = (
+  client: AxiosInstance,
+  breaker: CircuitBreaker = defaultMobileApiBreaker
+) => {
   client.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
-    const token = await getClerkToken();
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
+    const resilientConfig = config as ResilientRequestConfig;
+    breaker.allow();
+
+    if (!resilientConfig._retry) {
+      const token = await getClerkToken();
+      if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
+
+    if (config.headers) {
+      setHeaderIfMissing(config.headers, 'X-Correlation-ID', createCorrelationId());
+      const method = (config.method ?? 'GET').toUpperCase();
+      if (MUTABLE_METHODS.has(method)) {
+        setHeaderIfMissing(config.headers, 'Idempotency-Key', createIdempotencyKey());
+      }
+    }
+
     return config;
   });
 
   client.interceptors.response.use(
     (response: AxiosResponse) => {
+      breaker.recordSuccess();
+
       // Go API list endpoints wrap payloads in ListResponse:
       //   { data: T[], total: number, page: number, limit: number }
       // Consumers expect the bare array, so unwrap it centrally. Strict shape
@@ -140,14 +183,19 @@ const setupAuthInterceptor = (client: AxiosInstance) => {
       return response;
     },
     async (error) => {
-      const originalRequest = error.config;
+      if (isCircuitBreakerOpenError(error)) {
+        return Promise.reject(error);
+      }
 
-      if (error.response?.status === 401 && !originalRequest._retry) {
+      const originalRequest = (error?.config ?? {}) as ResilientRequestConfig;
+      const status = error?.response?.status as number | undefined;
+
+      if (status === 401 && !originalRequest._retry) {
         originalRequest._retry = true;
 
         // Extract the failed token from the Authorization header to compare
         // with the fresh token. Only retry if the token actually changed
-        // (mirrors web guard at apps/web/src/lib/api/go-client.ts:81-90).
+        // (mirrors web guard at apps/web/src/lib/api/go-client.ts).
         const failedAuthHeader = originalRequest.headers?.Authorization;
         const failedToken =
           typeof failedAuthHeader === 'string'
@@ -162,6 +210,26 @@ const setupAuthInterceptor = (client: AxiosInstance) => {
         }
 
         // Token refresh failed or returned same token — caller should handle redirect to auth
+        return Promise.reject(error);
+      }
+
+      if (typeof status === 'number' && !isTransientAxiosError(error)) {
+        breaker.recordSuccess();
+        return Promise.reject(error);
+      }
+
+      if (isTransientAxiosError(error)) {
+        breaker.recordFailure();
+        const retryCount = originalRequest._transientRetryCount ?? 0;
+        if (
+          retryCount < MAX_TRANSIENT_RETRIES &&
+          isRetryableAxiosConfig(originalRequest) &&
+          breaker.canAttemptNow()
+        ) {
+          originalRequest._transientRetryCount = retryCount + 1;
+          await sleepMs(computeBackoffMs(retryCount));
+          return client(originalRequest);
+        }
       }
 
       return Promise.reject(error);
@@ -179,8 +247,8 @@ function createSmartInstance(): AxiosInstance {
     headers: { 'Content-Type': 'application/json' },
   });
 
-  // Apply auth interceptor
-  setupAuthInterceptor(instance);
+  // Apply auth + resilience interceptor
+  setupAuthInterceptor(instance, defaultMobileApiBreaker);
 
   // Override request to route to correct backend
   instance.interceptors.request.use(async (config) => {
@@ -204,8 +272,8 @@ function createSmartInstance(): AxiosInstance {
 }
 
 // Apply auth interceptors to both clients
-setupAuthInterceptor(apiClient);
-setupAuthInterceptor(nextClient);
+setupAuthInterceptor(apiClient, defaultMobileApiBreaker);
+setupAuthInterceptor(nextClient, nextClientBreaker);
 
 const smartClient = createSmartInstance();
 
@@ -320,5 +388,5 @@ export async function reportRunningGpsBatch(
 
 /** Generates a client-side idempotency key for an offlineable action. */
 export function generateIdempotencyKey(): string {
-	return crypto.randomUUID()
+	return createIdempotencyKey();
 }

@@ -64,12 +64,12 @@ func (r *Repository) GetDashboardSummary(ctx context.Context, coachID string) (*
 	var totalAthletes, activeAthletes7d int
 	err := r.exec.QueryRowContext(ctx,
 		`SELECT COUNT(*),
-		        SUM(CASE WHEN EXISTS (
+		        COALESCE(SUM(CASE WHEN EXISTS (
 		          SELECT 1 FROM workout_session_logs wsl
 		          WHERE wsl.athlete_id = coach_athletes.id
 		            AND wsl.completed = 1
-		            AND DATE(wsl.started_at) >= DATE('now', '-7 days')
-		        ) THEN 1 ELSE 0 END)
+		            AND LEFT(wsl.started_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '7 days', 'YYYY-MM-DD')
+		        ) THEN 1 ELSE 0 END), 0)
 		 FROM coach_athletes WHERE coach_id = $1`, coachID).Scan(&totalAthletes, &activeAthletes7d)
 	if err != nil {
 		return nil, fmt.Errorf("dashboard roster: %w", err)
@@ -86,7 +86,7 @@ func (r *Repository) GetDashboardSummary(ctx context.Context, coachID string) (*
 		 LEFT JOIN workout_set_logs wset ON wset.session_id = wsl.id AND wset.completed = 1
 		 WHERE wsl.completed = 1
 		   AND wsl.athlete_id IN (SELECT id FROM coach_athletes WHERE coach_id = $1)
-		   AND DATE(wsl.started_at) >= DATE('now', '-30 days')`, coachID).Scan(&sessions30d, &volume30d)
+		   AND LEFT(wsl.started_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '30 days', 'YYYY-MM-DD')`, coachID).Scan(&sessions30d, &volume30d)
 	if err != nil {
 		return nil, fmt.Errorf("dashboard sessions: %w", err)
 	}
@@ -105,7 +105,7 @@ func (r *Repository) GetDashboardSummary(ctx context.Context, coachID string) (*
 		     SELECT 1 FROM workout_session_logs wsl
 		     WHERE wsl.athlete_id = ca.id
 		       AND wsl.completed = 1
-		       AND DATE(wsl.started_at) >= DATE('now', '-7 days')
+		       AND LEFT(wsl.started_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '7 days', 'YYYY-MM-DD')
 		   )
 		 LIMIT 20`, coachID)
 	if err != nil {
@@ -149,7 +149,7 @@ func (r *Repository) GetHRZones(ctx context.Context, athleteID string) ([]domain
 	rows, err := r.exec.QueryContext(ctx,
 		`SELECT value FROM athlete_health_metrics
 		 WHERE athlete_id = $1 AND metric_type = 'heart_rate'
-		   AND DATE(recorded_at) >= DATE('now', '-30 days')`, athleteID)
+		   AND LEFT(recorded_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '30 days', 'YYYY-MM-DD')`, athleteID)
 	if err != nil {
 		return nil, fmt.Errorf("hr zones: %w", err)
 	}
@@ -196,12 +196,12 @@ func (r *Repository) GetFatigueMap(ctx context.Context, athleteID string) ([]dom
 	}
 
 	rows, err := r.exec.QueryContext(ctx,
-		`SELECT DATE(wsl.started_at) AS d,
+		`SELECT LEFT(wsl.started_at, 10) AS d,
 		        COALESCE(SUM(wset.weight_kg * wset.reps), 0) AS load
 		 FROM workout_session_logs wsl
 		 LEFT JOIN workout_set_logs wset ON wset.session_id = wsl.id AND wset.completed = 1
 		 WHERE wsl.athlete_id = $1
-		   AND DATE(wsl.started_at) >= DATE('now', '-14 days')
+		   AND LEFT(wsl.started_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '14 days', 'YYYY-MM-DD')
 		 GROUP BY d
 		 ORDER BY d ASC`, athleteID)
 	if err != nil {
@@ -277,8 +277,8 @@ func (r *Repository) GetOneRM(ctx context.Context, athleteID string) ([]domain.O
 		 WHERE wsl.athlete_id = $1
 		   AND wset.completed = 1
 		   AND wset.weight_kg > 0 AND wset.reps > 0
-		   AND DATE(wset.logged_at) >= DATE('now', '-90 days')
-		 GROUP BY wset.exercise_id
+		   AND LEFT(wset.logged_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '90 days', 'YYYY-MM-DD')
+		 GROUP BY wset.exercise_id, we.name
 		 ORDER BY one_rm DESC`, athleteID)
 	if err != nil {
 		return nil, fmt.Errorf("one rm: %w", err)
@@ -319,7 +319,7 @@ func (r *Repository) GetTrainingSummary(ctx context.Context, coachID string) (*d
 		 LEFT JOIN workout_set_logs wset ON wset.session_id = wsl.id AND wset.completed = 1
 		 WHERE wsl.completed = 1
 		   AND wsl.athlete_id IN (SELECT id FROM coach_athletes WHERE coach_id = $1)
-		   AND DATE(wsl.started_at) >= DATE('now', '-30 days')`,
+		   AND LEFT(wsl.started_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '30 days', 'YYYY-MM-DD')`,
 		coachID).Scan(&summary.TotalSessions, &summary.TotalVolume, &summary.AvgIntensity)
 	if err != nil {
 		return nil, fmt.Errorf("training summary: %w", err)
@@ -342,8 +342,8 @@ func (r *Repository) GetEffort(ctx context.Context, athleteID string) ([]domain.
 		 LEFT JOIN workout_set_logs wset ON wset.session_id = wsl.id AND wset.completed = 1
 		 WHERE wsl.athlete_id = $1
 		   AND wsl.completed = 1
-		   AND DATE(wsl.started_at) >= DATE('now', '-14 days')
-		 GROUP BY wsl.id
+		   AND LEFT(wsl.started_at, 10) >= TO_CHAR(CURRENT_DATE - INTERVAL '14 days', 'YYYY-MM-DD')
+		 GROUP BY wsl.id, wsl.started_at, wsl.duration_seconds
 		 ORDER BY wsl.started_at DESC`, athleteID)
 	if err != nil {
 		return nil, fmt.Errorf("effort: %w", err)
@@ -389,4 +389,160 @@ func (r *Repository) GetEffort(ctx context.Context, athleteID string) ([]domain.
 
 func round2(v float64) float64 {
 	return float64(int64(v*100+0.5)) / 100
+}
+
+// GetAthleteTrainingSummary aggregates completed workout sessions, logged sets,
+// total volume, and recent sessions for a single athlete over the given window of days.
+func (r *Repository) GetAthleteTrainingSummary(ctx context.Context, athleteID string, days int) (*domain.AthleteTrainingSummary, error) {
+	if r.exec == nil {
+		return nil, fmt.Errorf("database unavailable")
+	}
+	if days <= 0 {
+		days = 28
+	}
+	if days > 365 {
+		days = 365
+	}
+	cutoffDate := time.Now().UTC().AddDate(0, 0, -days).Format("2006-01-02")
+
+	var sessions, totalSets int
+	var totalVolume float64
+	err := r.exec.QueryRowContext(ctx,
+		`SELECT COUNT(DISTINCT wsl.id),
+		        COALESCE(SUM(CASE WHEN wset.completed = 1 THEN 1 ELSE 0 END), 0),
+		        COALESCE(SUM(CASE WHEN wset.completed = 1 THEN COALESCE(wset.weight_kg, 0) * COALESCE(wset.reps, 0) ELSE 0 END), 0)
+		 FROM workout_session_logs wsl
+		 LEFT JOIN workout_set_logs wset ON wset.session_id = wsl.id
+		 WHERE wsl.athlete_id = $1
+		   AND wsl.completed = 1
+		   AND LEFT(wsl.started_at, 10) >= $2`,
+		athleteID, cutoffDate).Scan(&sessions, &totalSets, &totalVolume)
+	if err != nil {
+		return nil, fmt.Errorf("athlete training summary: %w", err)
+	}
+
+	rows, err := r.exec.QueryContext(ctx,
+		`SELECT LEFT(wsl.started_at, 10) AS session_date,
+		        COALESCE(aw.content_name, '') AS workout_name,
+		        COUNT(DISTINCT wset.exercise_id) AS exercises
+		 FROM workout_session_logs wsl
+		 LEFT JOIN assigned_workouts aw ON aw.id = wsl.workout_id
+		 LEFT JOIN workout_set_logs wset ON wset.session_id = wsl.id AND wset.completed = 1
+		 WHERE wsl.athlete_id = $1
+		   AND wsl.completed = 1
+		 GROUP BY wsl.id, wsl.started_at, aw.content_name
+		 ORDER BY wsl.started_at DESC
+		 LIMIT 5`,
+		athleteID)
+	if err != nil {
+		return nil, fmt.Errorf("athlete recent sessions: %w", err)
+	}
+	defer rows.Close()
+
+	recent := make([]domain.RecentTrainingSession, 0)
+	for rows.Next() {
+		var s domain.RecentTrainingSession
+		if err := rows.Scan(&s.Date, &s.WorkoutName, &s.Exercises); err != nil {
+			return nil, fmt.Errorf("athlete recent sessions scan: %w", err)
+		}
+		recent = append(recent, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("athlete recent sessions rows: %w", err)
+	}
+
+	avgPerWeek := round2(float64(sessions) / (float64(days) / 7.0))
+	return &domain.AthleteTrainingSummary{
+		AthleteID:          athleteID,
+		WindowDays:         days,
+		Sessions:           sessions,
+		AvgSessionsPerWeek: avgPerWeek,
+		TotalSets:          totalSets,
+		TotalVolumeKg:      round2(totalVolume),
+		RecentSessions:     recent,
+	}, nil
+}
+
+// GetAthleteVideoAnalytics aggregates video_views by exercise for a single athlete.
+func (r *Repository) GetAthleteVideoAnalytics(ctx context.Context, athleteID string) ([]domain.AthleteVideoAnalytics, error) {
+	if r.exec == nil {
+		return nil, fmt.Errorf("database unavailable")
+	}
+
+	rows, err := r.exec.QueryContext(ctx,
+		`SELECT vv.exercise_id,
+		        COALESCE(NULLIF(el.name, ''), vv.exercise_id) AS exercise_name,
+		        COUNT(*) AS total_views,
+		        COALESCE(SUM(CASE WHEN vv.action = 'complete' OR COALESCE(vv.progress_pct, 0) >= 90 THEN 1 ELSE 0 END), 0) AS completed_views,
+		        AVG(vv.progress_pct) AS avg_position_pct,
+		        MAX(vv.created_at) AS last_viewed_at
+		 FROM video_views vv
+		 LEFT JOIN exercise_library el ON el.id = vv.exercise_id
+		 WHERE vv.athlete_id = $1
+		 GROUP BY vv.exercise_id, el.name
+		 ORDER BY total_views DESC, exercise_name ASC`,
+		athleteID)
+	if err != nil {
+		return nil, fmt.Errorf("athlete video analytics: %w", err)
+	}
+	defer rows.Close()
+
+	result := make([]domain.AthleteVideoAnalytics, 0)
+	for rows.Next() {
+		var item domain.AthleteVideoAnalytics
+		var avgPos sql.NullFloat64
+		var lastViewedRaw interface{}
+		if err := rows.Scan(
+			&item.ExerciseID,
+			&item.ExerciseName,
+			&item.TotalViews,
+			&item.CompletedViews,
+			&avgPos,
+			&lastViewedRaw,
+		); err != nil {
+			return nil, fmt.Errorf("athlete video analytics scan: %w", err)
+		}
+		if item.TotalViews > 0 {
+			rate := int(math.Round(float64(item.CompletedViews) * 100.0 / float64(item.TotalViews)))
+			item.CompletionRate = &rate
+		}
+		if avgPos.Valid {
+			v := round2(avgPos.Float64)
+			item.AvgPositionPct = &v
+		}
+		if formatted := formatAnalyticsTimeValue(lastViewedRaw); formatted != "" {
+			item.LastViewedAt = &formatted
+		}
+		result = append(result, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("athlete video analytics rows: %w", err)
+	}
+	return result, nil
+}
+
+func formatAnalyticsTimeValue(v interface{}) string {
+	switch t := v.(type) {
+	case time.Time:
+		if !t.IsZero() {
+			return t.UTC().Format(time.RFC3339)
+		}
+	case *time.Time:
+		if t != nil && !t.IsZero() {
+			return t.UTC().Format(time.RFC3339)
+		}
+	case sql.NullTime:
+		if t.Valid && !t.Time.IsZero() {
+			return t.Time.UTC().Format(time.RFC3339)
+		}
+	case string:
+		return t
+	case sql.NullString:
+		if t.Valid {
+			return t.String
+		}
+	case []byte:
+		return string(t)
+	}
+	return ""
 }

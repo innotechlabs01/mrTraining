@@ -90,6 +90,23 @@ type Config struct {
 	InfisicalEnvironment  string
 	InfisicalSecretPath   string
 	InfisicalCacheTTL     string
+
+	// Observability & Worker Topology
+	MetricsToken     string // METRICS_TOKEN: optional bearer/header secret protecting GET /metrics
+	EmbeddedWorker   bool   // EMBEDDED_WORKER: run outbox relay + NATS workers inside cmd/api (default true unless split)
+	RateLimitBackend string // RATE_LIMIT_BACKEND: "memory" | "redis" | "auto" (default "auto")
+
+	// Cloudflare R2 (S3-compatible private media storage)
+	R2AccountID            string // R2_ACCOUNT_ID
+	R2AccessKeyID          string // R2_ACCESS_KEY_ID
+	R2SecretAccessKey      string // R2_SECRET_ACCESS_KEY
+	R2Bucket               string // R2_BUCKET
+	R2Endpoint             string // R2_ENDPOINT (optional override; defaults to https://<account_id>.r2.cloudflarestorage.com)
+	R2UploadTTLSeconds     int    // R2_UPLOAD_TTL_SECONDS (default 900)
+	R2ReadTTLSeconds       int    // R2_READ_TTL_SECONDS (default 3600)
+	R2PublicViewTTLSeconds int    // R2_PUBLIC_VIEW_TTL_SECONDS (default 900)
+	R2MaxImageBytes        int64  // R2_MAX_IMAGE_BYTES (default 10MB)
+	R2MaxVideoBytes        int64  // R2_MAX_VIDEO_BYTES (default 100MB)
 }
 
 // Load reads configuration from environment variables and .env file.
@@ -116,7 +133,7 @@ func Load() (*Config, error) {
 		FirebaseClientEmail: getEnv("FIREBASE_CLIENT_EMAIL", ""),
 		FirebasePrivateKey:  getEnv("FIREBASE_PRIVATE_KEY", ""),
 
-		CORSOrigins: getEnv("CORS_ORIGINS", "*"),
+		CORSOrigins: normalizeCORSOrigins(getEnv("CORS_ORIGINS", "*")),
 
 		RedisURL: getEnv("REDIS_URL", ""),
 
@@ -141,6 +158,10 @@ func Load() (*Config, error) {
 		InfisicalSecretPath:   getEnv("INFISICAL_SECRET_PATH", "/"),
 		InfisicalCacheTTL:     getEnv("INFISICAL_CACHE_TTL", "5m"),
 
+		MetricsToken:     getEnv("METRICS_TOKEN", ""),
+		EmbeddedWorker:   getEnvBool("EMBEDDED_WORKER", true),
+		RateLimitBackend: getEnv("RATE_LIMIT_BACKEND", "auto"),
+
 		MercadoPagoWebhookURL: getEnv("MERCADO_PAGO_WEBHOOK_URL", ""),
 		MercadoPagoSecretKey:  getEnv("MERCADO_PAGO_SECRET_KEY", ""),
 		MercadoPagoPublicKey:  getEnv("MERCADO_PAGO_PUBLIC_KEY", ""),
@@ -156,7 +177,19 @@ func Load() (*Config, error) {
 		// The frontend base URL is where the payment provider sends the payer
 		// back. It MUST NOT fall back to APP_URL: that points at this API and
 		// every return URL would 404.
-		WebAppURL:             getEnv("WEB_APP_URL", defaultWebAppURL()),
+		WebAppURL:             strings.TrimRight(strings.TrimSpace(getEnv("WEB_APP_URL", defaultWebAppURL())), "/"),
+
+		// Cloudflare R2
+		R2AccountID:            getEnv("R2_ACCOUNT_ID", ""),
+		R2AccessKeyID:          getEnv("R2_ACCESS_KEY_ID", ""),
+		R2SecretAccessKey:      getEnv("R2_SECRET_ACCESS_KEY", ""),
+		R2Bucket:               getEnv("R2_BUCKET", ""),
+		R2Endpoint:             getEnv("R2_ENDPOINT", ""),
+		R2UploadTTLSeconds:     getEnvInt("R2_UPLOAD_TTL_SECONDS", 900),
+		R2ReadTTLSeconds:       getEnvInt("R2_READ_TTL_SECONDS", 3600),
+		R2PublicViewTTLSeconds: getEnvInt("R2_PUBLIC_VIEW_TTL_SECONDS", 900),
+		R2MaxImageBytes:        int64(getEnvInt("R2_MAX_IMAGE_BYTES", 10*1024*1024)),
+		R2MaxVideoBytes:        int64(getEnvInt("R2_MAX_VIDEO_BYTES", 100*1024*1024)),
 	}
 
 	cfg.PlatformSuperAdminClerkIDs = splitCSV(cfg.PlatformSuperAdminClerkID)
@@ -256,4 +289,20 @@ func splitCSV(raw string) []string {
 		}
 	}
 	return out
+}
+
+// normalizeCORSOrigins trims whitespace and strips trailing slashes from each
+// comma-separated origin so values like "https://app.example.com/" match the
+// browser Origin header ("https://app.example.com").
+func normalizeCORSOrigins(raw string) string {
+	parts := splitCSV(raw)
+	if len(parts) == 0 {
+		return strings.TrimSpace(raw)
+	}
+	for i, p := range parts {
+		if p != "*" {
+			parts[i] = strings.TrimRight(p, "/")
+		}
+	}
+	return strings.Join(parts, ",")
 }

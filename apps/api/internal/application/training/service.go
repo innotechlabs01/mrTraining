@@ -211,10 +211,20 @@ func (s *Service) CreateWorkoutTemplate(ctx context.Context, coachID string, req
 		return nil, errors.BadRequest("template name is required")
 	}
 
-	exercises := make([]training.WorkoutExercise, len(req.Exercises))
+	template := &training.WorkoutTemplate{
+		ID:                      uuid.New().String(),
+		CoachID:                 coachID,
+		Name:                    strings.TrimSpace(req.Name),
+		Description:             req.Description,
+		Goal:                    req.Goal,
+		EstimatedDurationMinutes: req.EstimatedDurationMinutes,
+	}
+
+	template.Exercises = make([]training.WorkoutExercise, len(req.Exercises))
 	for i, ex := range req.Exercises {
-		exercises[i] = training.WorkoutExercise{
+		template.Exercises[i] = training.WorkoutExercise{
 			ID:                uuid.New().String(),
+			TemplateID:        template.ID,
 			Name:              ex.Name,
 			Sets:              ex.Sets,
 			Reps:              ex.Reps,
@@ -229,17 +239,8 @@ func (s *Service) CreateWorkoutTemplate(ctx context.Context, coachID string, req
 			MuscleGroups:      ex.MuscleGroups,
 			LibraryExerciseID: ex.LibraryExerciseID,
 			GPSRoute:          ex.GPSRoute,
+			Intervals:         toDomainRunningIntervals(ex.Intervals),
 		}
-	}
-
-	template := &training.WorkoutTemplate{
-		ID:                      uuid.New().String(),
-		CoachID:                 coachID,
-		Name:                    strings.TrimSpace(req.Name),
-		Description:             req.Description,
-		Goal:                    req.Goal,
-		EstimatedDurationMinutes: req.EstimatedDurationMinutes,
-		Exercises:               exercises,
 	}
 
 	if err := s.workoutRepo.CreateTemplate(ctx, template); err != nil {
@@ -281,6 +282,7 @@ func (s *Service) UpdateWorkoutTemplate(ctx context.Context, coachID, id string,
 			MuscleGroups:      ex.MuscleGroups,
 			LibraryExerciseID: ex.LibraryExerciseID,
 			GPSRoute:          ex.GPSRoute,
+			Intervals:         toDomainRunningIntervals(ex.Intervals),
 		}
 	}
 
@@ -458,22 +460,17 @@ func (s *Service) CompleteRunningWorkout(ctx context.Context, athleteID string, 
 	}
 
 	// Convert intervals
-	intervals := make([]training.RunningInterval, len(req.ActualIntervals))
-	for i, iv := range req.ActualIntervals {
-		intervals[i] = training.RunningInterval{
-			Order:       iv.Order,
-			WorkType:    iv.WorkType,
-			WorkValue:   iv.WorkValue,
-			RestSeconds: iv.RestSeconds,
-			PaceTarget:  iv.PaceTarget,
-			Intensity:   iv.Intensity,
-		}
-	}
+	intervals := toDomainRunningIntervals(req.ActualIntervals)
 
 	// Update the workout exercises with actual GPS and intervals
 	if err := s.workoutRepo.UpdateWorkoutExerciseActuals(ctx, req.WorkoutID, req.ActualGPSRoute, intervals); err != nil {
 		return fmt.Errorf("update workout exercise actuals: %w", err)
 	}
+
+	// Mark the assigned workout itself as completed
+	aw.Status = "completed"
+	aw.Progress = 1.0
+	_ = s.workoutRepo.UpdateAssignedWorkout(ctx, req.WorkoutID, aw)
 
 	// Also complete the session if one exists
 	sessions, err := s.workoutRepo.ListSessionsByWorkout(ctx, req.WorkoutID)
@@ -488,6 +485,24 @@ func (s *Service) CompleteRunningWorkout(ctx context.Context, athleteID string, 
 	}
 
 	return nil
+}
+
+func toDomainRunningIntervals(reqs []dto.RunningIntervalRequest) []training.RunningInterval {
+	if len(reqs) == 0 {
+		return nil
+	}
+	intervals := make([]training.RunningInterval, len(reqs))
+	for i, iv := range reqs {
+		intervals[i] = training.RunningInterval{
+			Order:       iv.Order,
+			WorkType:    iv.WorkType,
+			WorkValue:   iv.WorkValue,
+			RestSeconds: iv.RestSeconds,
+			PaceTarget:  iv.PaceTarget,
+			Intensity:   iv.Intensity,
+		}
+	}
+	return intervals
 }
 
 // GetPrescription returns the exercise prescription for an assigned workout.
@@ -529,6 +544,9 @@ func (s *Service) DeleteWorkoutTemplate(ctx context.Context, coachID, id string)
 	existing, err := s.workoutRepo.GetTemplate(ctx, id)
 	if err != nil {
 		return err
+	}
+	if existing == nil {
+		return errors.NotFound("WorkoutTemplate", id)
 	}
 	if existing.CoachID != coachID {
 		return errors.Forbidden("you can only delete your own templates")

@@ -54,7 +54,7 @@ function TrendIcon({ trend }: { trend: 'improving' | 'declining' | 'stable' }) {
 function MetricBar({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs text-[#6B7280] w-16">{label}</span>
+      <span className="text-xs text-[#9CA3AF] w-16">{label}</span>
       <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
         <div
           className="h-full rounded-full"
@@ -66,6 +66,53 @@ function MetricBar({ label, value, color }: { label: string; value: number; colo
   )
 }
 
+interface RawExerciseStats {
+  exerciseId?: string
+  exercise_id?: string
+  exerciseName?: string
+  exercise_name?: string
+  athleteId?: string
+  athlete_id?: string
+  athleteName?: string
+  athlete_name?: string
+  latestScore?: number
+  latest_score?: number
+  avgScore?: number
+  avg_score?: number
+  bestScore?: number
+  best_score?: number
+  worstScore?: number
+  worst_score?: number
+  trend?: string
+  sessions?: number
+  avgDepth?: number
+  avg_depth?: number
+  avgAlignment?: number
+  avg_alignment?: number
+  avgTempo?: number
+  avg_tempo?: number
+}
+
+function normalizeExerciseStats(raw: RawExerciseStats): ExerciseStats {
+  const trend: ExerciseStats['trend'] =
+    raw.trend === 'improving' || raw.trend === 'declining' ? raw.trend : 'stable'
+  return {
+    exerciseId: raw.exerciseId ?? raw.exercise_id ?? '',
+    exerciseName: raw.exerciseName ?? raw.exercise_name ?? 'Ejercicio',
+    athleteId: raw.athleteId ?? raw.athlete_id ?? '',
+    athleteName: raw.athleteName ?? raw.athlete_name ?? 'Atleta',
+    latestScore: raw.latestScore ?? raw.latest_score ?? 0,
+    avgScore: raw.avgScore ?? raw.avg_score ?? 0,
+    bestScore: raw.bestScore ?? raw.best_score ?? 0,
+    worstScore: raw.worstScore ?? raw.worst_score ?? 0,
+    trend,
+    sessions: raw.sessions ?? 0,
+    avgDepth: raw.avgDepth ?? raw.avg_depth ?? 0,
+    avgAlignment: raw.avgAlignment ?? raw.avg_alignment ?? 0,
+    avgTempo: raw.avgTempo ?? raw.avg_tempo ?? 0,
+  }
+}
+
 export function FormMetricsDashboard() {
   const [stats, setStats] = useState<ExerciseStats[]>([])
   const [loading, setLoading] = useState(true)
@@ -74,10 +121,11 @@ export function FormMetricsDashboard() {
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch('/api/coach/form-metrics')
+        const res = await fetch('/api/coach/form-metrics', { cache: 'no-store' })
         if (!res.ok) throw new Error('Failed to load')
         const data = await res.json()
-        setStats(data)
+        const rows: RawExerciseStats[] = Array.isArray(data) ? data : (data?.data ?? [])
+        setStats(rows.map(normalizeExerciseStats))
       } catch (err) {
         console.error('Error loading form metrics:', err)
       } finally {
@@ -116,7 +164,7 @@ export function FormMetricsDashboard() {
   if (stats.length === 0) {
     return (
       <div className="text-center py-12">
-        <Target size={48} className="text-[#6B7280] mx-auto mb-4" />
+        <Target size={48} className="text-[#9CA3AF] mx-auto mb-4" />
         <h3 className="text-white font-semibold mb-2">Sin datos de métricas</h3>
         <p className="text-[#9CA3AF] text-sm">
           Los atletas aún no han registrado métricas de forma.
@@ -172,26 +220,26 @@ export function FormMetricsDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-semibold text-white">{s.exerciseName}</h4>
-                <p className="text-xs text-[#6B7280]">{s.athleteName}</p>
+                <p className="text-xs text-[#9CA3AF]">{s.athleteName}</p>
               </div>
               <div className="flex items-center gap-2">
                 <TrendIcon trend={s.trend} />
-                <span className="text-xs text-[#6B7280]">{s.sessions} sesiones</span>
+                <span className="text-xs text-[#9CA3AF]">{s.sessions} sesiones</span>
               </div>
             </div>
 
             {/* Score summary */}
             <div className="grid grid-cols-3 gap-2 text-center">
               <div>
-                <p className="text-[10px] text-[#6B7280] uppercase">Mejor</p>
+                <p className="text-[10px] text-[#9CA3AF] uppercase">Mejor</p>
                 <ScoreBadge value={s.bestScore} />
               </div>
               <div>
-                <p className="text-[10px] text-[#6B7280] uppercase">Promedio</p>
+                <p className="text-[10px] text-[#9CA3AF] uppercase">Promedio</p>
                 <ScoreBadge value={s.avgScore} />
               </div>
               <div>
-                <p className="text-[10px] text-[#6B7280] uppercase">Peor</p>
+                <p className="text-[10px] text-[#9CA3AF] uppercase">Peor</p>
                 <ScoreBadge value={s.worstScore} />
               </div>
             </div>
