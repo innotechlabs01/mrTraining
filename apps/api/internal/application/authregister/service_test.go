@@ -139,10 +139,12 @@ func activeCoach(id string) *domainuser.Coach { return &domainuser.Coach{ID: id,
 
 func validCommand() Command {
 	return Command{
-		FirebaseUID: "fb-1",
-		Email:       "ath@example.com",
-		DisplayName: "Athlete One",
-		CoachCode:   "mr-test1",
+		FirebaseUID:   "fb-1",
+		Email:         "ath@example.com",
+		EmailVerified: true,
+		DisplayName:   "Athlete One",
+		CoachCode:     "mr-test1",
+		Provider:      domainuser.FirebaseProviderPassword,
 	}
 }
 
@@ -151,7 +153,7 @@ func validCommand() Command {
 func TestRegisterWithCode_PendingInviteLinksAndAccepts(t *testing.T) {
 	users := &fakeUsers{}
 	invites := &fakeInvites{
-		pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Status: "pending", CoachCode: "MR-TEST1"},
+		pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Email: "ath@example.com", Status: "pending", CoachCode: "MR-TEST1"},
 	}
 	// active coach lookup hits users.GetCoach
 	users.coachesByID = map[string]*domainuser.Coach{"coach-1": activeCoach("coach-1")}
@@ -175,23 +177,79 @@ func TestRegisterWithCode_PendingInviteLinksAndAccepts(t *testing.T) {
 	if invites.gotCode != "MR-TEST1" {
 		t.Fatalf("expected normalized coach code MR-TEST1, got %q", invites.gotCode)
 	}
-	// link inserted + pending invite accepted
+	// link inserted + pending invite accepted; token-derived athlete id
 	if invites.linkCalls != 1 || invites.linked != [3]string{"coach-1", "user-1", "inv-1"} {
 		t.Fatalf("unexpected link args: %+v calls=%d", invites.linked, invites.linkCalls)
 	}
 	// JIT provisioning + identity + athlete profile
-	if users.resolveCalls != 1 || users.gotProfile.FirebaseUID != "fb-1" || users.gotProfile.Email != "ath@example.com" {
+	if users.resolveCalls != 1 || users.gotProfile.FirebaseUID != "fb-1" || users.gotProfile.Email != "ath@example.com" || !users.gotProfile.EmailVerified {
 		t.Fatalf("JIT provisioning not called correctly: %+v", users.gotProfile)
 	}
 	if len(users.identities) != 1 {
 		t.Fatalf("expected 1 user identity upsert, got %d", len(users.identities))
 	}
 	ident := users.identities[0]
-	if ident.UserID != "user-1" || ident.FirebaseUID != "fb-1" || ident.Provider != domainuser.IdentityProviderEmail || ident.ProviderID != "ath@example.com" || ident.Email != "ath@example.com" {
+	if ident.UserID != "user-1" || ident.FirebaseUID != "fb-1" || ident.Provider != domainuser.IdentityProviderEmail || ident.ProviderID != "ath@example.com" || ident.Email != "ath@example.com" || !ident.EmailVerified {
 		t.Fatalf("unexpected identity: %+v", ident)
 	}
 	if users.athleteCalls != 1 || users.gotAthleteArgs != [3]string{"user-1", "ath@example.com", "Athlete One"} {
 		t.Fatalf("athlete profile not ensured: %+v", users.gotAthleteArgs)
+	}
+}
+
+func TestRegisterWithCode_PendingInviteEmailMatchIsCaseInsensitive(t *testing.T) {
+	users := &fakeUsers{coachesByID: map[string]*domainuser.Coach{"coach-1": activeCoach("coach-1")}}
+	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Email: "  ATH@Example.com ", Status: "pending"}}
+	svc := NewService(users, invites)
+
+	res, err := svc.RegisterWithCode(context.Background(), validCommand())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.CoachCodeValid || invites.linkCalls != 1 || invites.linked[2] != "inv-1" {
+		t.Fatalf("email-matched invite should accept: %+v linked=%+v", res, invites.linked)
+	}
+}
+
+// F2: a pending invite addressed to a DIFFERENT email must not be accepted
+// nor marked accepted nor linked, even when the coach code is valid.
+func TestRegisterWithCode_PendingInviteEmailMismatchNotAccepted(t *testing.T) {
+	users := &fakeUsers{coachesByID: map[string]*domainuser.Coach{"coach-1": activeCoach("coach-1")}}
+	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Email: "victim@example.com", Status: "pending", CoachCode: "MR-TEST1"}}
+	svc := NewService(users, invites)
+
+	cmd := validCommand() // authenticated as ath@example.com
+	res, err := svc.RegisterWithCode(context.Background(), cmd)
+	if err != nil {
+		t.Fatalf("email mismatch must not fail registration: %v", err)
+	}
+	if res.CoachCodeValid {
+		t.Fatal("email-mismatched invite must not be valid")
+	}
+	if res.CoachID != nil {
+		t.Fatalf("no coach link on email mismatch, got %v", *res.CoachID)
+	}
+	if invites.linkCalls != 0 {
+		t.Fatalf("invite must not be accepted/linked on email mismatch: %+v", invites.linked)
+	}
+	// athlete is still provisioned
+	if users.resolveCalls != 1 {
+		t.Fatal("athlete should still be provisioned")
+	}
+}
+
+// F2: link-only coach-code invites (no email) are not email-bound.
+func TestRegisterWithCode_LinkOnlyInviteNotEmailBound(t *testing.T) {
+	users := &fakeUsers{coachesByID: map[string]*domainuser.Coach{"coach-1": activeCoach("coach-1")}}
+	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Email: "", Status: "pending"}}
+	svc := NewService(users, invites)
+
+	res, err := svc.RegisterWithCode(context.Background(), validCommand())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.CoachCodeValid || invites.linkCalls != 1 {
+		t.Fatalf("link-only invite should accept: %+v", res)
 	}
 }
 
@@ -211,7 +269,7 @@ func TestRegisterWithCode_AuthenticatedCoachWithoutPendingInvite(t *testing.T) {
 	if !res.CoachCodeValid || res.CoachID == nil || *res.CoachID != "coach-9" {
 		t.Fatalf("authenticated coach should be valid: %+v", res)
 	}
-	// no pending invite id to accept
+	// no pending invite id to accept; athlete id token-derived
 	if invites.linkCalls != 1 || invites.linked != [3]string{"coach-9", "user-1", ""} {
 		t.Fatalf("unexpected link args: %+v", invites.linked)
 	}
@@ -222,7 +280,7 @@ func TestRegisterWithCode_PendingInvitePreferredOverAuthenticatedCoach(t *testin
 		"coach-1": activeCoach("coach-1"),
 		"coach-9": activeCoach("coach-9"),
 	}}
-	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Status: "pending"}}
+	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Email: "ath@example.com", Status: "pending"}}
 	svc := NewService(users, invites)
 
 	cmd := validCommand()
@@ -263,9 +321,27 @@ func TestRegisterWithCode_InvalidCoachCodeNotBlocking(t *testing.T) {
 	}
 }
 
+// F2 + invalid-code-non-blocking-only: an empty/unknown coach code is an
+// invalid code, not a hard failure.
+func TestRegisterWithCode_EmptyCoachCodeInvalidNonBlocking(t *testing.T) {
+	users := &fakeUsers{}
+	invites := &fakeInvites{}
+	svc := NewService(users, invites)
+
+	cmd := validCommand()
+	cmd.CoachCode = "   "
+	res, err := svc.RegisterWithCode(context.Background(), cmd)
+	if err != nil {
+		t.Fatalf("empty code must not fail registration: %v", err)
+	}
+	if res.CoachCodeValid || invites.linkCalls != 0 {
+		t.Fatalf("empty code invalid: %+v", res)
+	}
+}
+
 func TestRegisterWithCode_InactiveCoachRejected(t *testing.T) {
 	users := &fakeUsers{coachesByID: map[string]*domainuser.Coach{"coach-1": {ID: "coach-1", IsActive: false}}}
-	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Status: "pending"}}
+	invites := &fakeInvites{pending: &domaininvite.PendingInvite{ID: "inv-1", CoachID: "coach-1", Email: "ath@example.com", Status: "pending"}}
 	svc := NewService(users, invites)
 
 	res, err := svc.RegisterWithCode(context.Background(), validCommand())
@@ -298,10 +374,8 @@ func TestRegisterWithCode_RequiredFields(t *testing.T) {
 	base := validCommand()
 
 	cases := map[string]Command{
-		"missing firebase_uid": {Email: base.Email, DisplayName: base.DisplayName, CoachCode: base.CoachCode},
-		"missing email":        {FirebaseUID: base.FirebaseUID, DisplayName: base.DisplayName, CoachCode: base.CoachCode},
-		"missing coach_code":   {FirebaseUID: base.FirebaseUID, Email: base.Email, DisplayName: base.DisplayName},
-		"blank coach_code":     {FirebaseUID: base.FirebaseUID, Email: base.Email, DisplayName: base.DisplayName, CoachCode: "   "},
+		"missing firebase_uid": {Email: base.Email, EmailVerified: true, DisplayName: base.DisplayName, CoachCode: base.CoachCode},
+		"missing email":        {FirebaseUID: base.FirebaseUID, EmailVerified: true, DisplayName: base.DisplayName, CoachCode: base.CoachCode},
 	}
 	for name, cmd := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -309,6 +383,25 @@ func TestRegisterWithCode_RequiredFields(t *testing.T) {
 				t.Fatal("expected validation error")
 			}
 		})
+	}
+}
+
+// F1: unverified email is rejected even if everything else is valid.
+func TestRegisterWithCode_UnverifiedEmailRejected(t *testing.T) {
+	users := &fakeUsers{}
+	invites := &fakeInvites{}
+	svc := NewService(users, invites)
+
+	cmd := validCommand()
+	cmd.EmailVerified = false
+	if _, err := svc.RegisterWithCode(context.Background(), cmd); err == nil {
+		t.Fatal("expected error for unverified email")
+	}
+	if users.resolveCalls != 0 {
+		t.Fatal("unverified email must not provision user")
+	}
+	if invites.linkCalls != 0 {
+		t.Fatal("unverified email must not link coach")
 	}
 }
 
@@ -323,5 +416,29 @@ func TestRegisterWithCode_ProvisioningErrorSurfaces(t *testing.T) {
 func TestNormalizeCoachCode(t *testing.T) {
 	if got := NormalizeCoachCode("  mr-test1 \n"); got != "MR-TEST1" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestInviteEmailMatches(t *testing.T) {
+	cases := []struct {
+		name   string
+		invite string
+		auth   string
+		want   bool
+	}{
+		{"exact", "a@x.com", "a@x.com", true},
+		{"case insensitive", "A@X.com", "a@x.com", true},
+		{"trim space", " a@x.com ", "a@x.com", true},
+		{"mismatch", "a@x.com", "b@x.com", false},
+		{"empty invite not bound", "", "a@x.com", true},
+		{"empty auth rejected", "a@x.com", "", false},
+		{"empty auth + empty invite rejected", "", "", false},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := inviteEmailMatches(tt.invite, tt.auth); got != tt.want {
+				t.Fatalf("inviteEmailMatches(%q,%q)=%v want %v", tt.invite, tt.auth, got, tt.want)
+			}
+		})
 	}
 }

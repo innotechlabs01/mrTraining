@@ -16,20 +16,30 @@ import (
 )
 
 // Command is the input to RegisterWithCode.
+//
+// Identity fields (FirebaseUID, Email, EmailVerified, Provider, ProviderID)
+// MUST come from a verified Firebase ID token; never from an untrusted
+// request body. There is no athlete-id field: the athlete id is always
+// derived from the token.
 type Command struct {
-	// FirebaseUID is the new athlete's Firebase Auth UID.
+	// FirebaseUID is the athlete's Firebase Auth UID (`sub`/`uid` claim).
 	FirebaseUID string
-	// Email is the new athlete's email.
+	// Email is the athlete's email (`email` claim); must be verified.
 	Email string
-	// DisplayName is the new athlete's display name.
+	// EmailVerified mirrors the verified `email_verified` claim; required.
+	EmailVerified bool
+	// DisplayName is the athlete's display name (non-security body field).
 	DisplayName string
 	// CoachCode is the coach invitation code to validate.
 	CoachCode string
-	// AuthenticatedCoachID is the caller's user id when the request is made by
-	// an already-authenticated coach; empty for unauthenticated callers.
+	// AuthenticatedCoachID is the token-derived caller user id; used only to
+	// check whether the caller is an active coach. Never an athlete id source.
 	AuthenticatedCoachID string
 	// Provider is the optional Firebase sign-in provider; defaults to email.
 	Provider string
+	// ProviderID is the provider-specific account id from Firebase claims;
+	// falls back to email.
+	ProviderID string
 }
 
 // Result is the response payload of POST /api/v1/auth/register-with-code.
@@ -58,7 +68,13 @@ func NormalizeCoachCode(code string) string {
 
 // RegisterWithCode provisions the athlete, validates the coach code, and links
 // athlete to coach. An invalid coach code never blocks registration; it is
-// reported via CoachCodeValid=false and no link is created.
+// reported via CoachCodeValid=false and no link is created (invalid-code
+// non-blocking is the only lenient path).
+//
+// Security F1: requires a verified token identity; email must be verified.
+// Security F2: a pending invite is accepted only when its email matches the
+// authenticated verified email; the athlete id linked is always the
+// token-derived id, never caller-supplied.
 func (s *Service) RegisterWithCode(ctx context.Context, cmd Command) (*Result, error) {
 	firebaseUID := strings.TrimSpace(cmd.FirebaseUID)
 	email := strings.TrimSpace(cmd.Email)
@@ -71,8 +87,8 @@ func (s *Service) RegisterWithCode(ctx context.Context, cmd Command) (*Result, e
 	if email == "" {
 		return nil, apperrors.BadRequest("email is required")
 	}
-	if coachCode == "" {
-		return nil, apperrors.BadRequest("coach_code is required")
+	if !cmd.EmailVerified {
+		return nil, apperrors.Forbidden("email not verified")
 	}
 
 	provider := domainuser.ParseFirebaseProvider(cmd.Provider)
@@ -80,10 +96,12 @@ func (s *Service) RegisterWithCode(ctx context.Context, cmd Command) (*Result, e
 	// 1) Ensure users row + firebase_uid, reusing just-in-time provisioning
 	//    (T-001.11). The users upsert runs before user_identities inserts.
 	userID, role, err := s.users.ResolveFirebaseUser(ctx, domainuser.FirebaseProfile{
-		FirebaseUID: firebaseUID,
-		Email:       email,
-		Name:        displayName,
-		Provider:    strings.TrimSpace(cmd.Provider),
+		FirebaseUID:   firebaseUID,
+		Email:         email,
+		Name:          displayName,
+		EmailVerified: cmd.EmailVerified,
+		Provider:      strings.TrimSpace(cmd.Provider),
+		ProviderID:    strings.TrimSpace(cmd.ProviderID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("provision user: %w", err)
@@ -91,16 +109,17 @@ func (s *Service) RegisterWithCode(ctx context.Context, cmd Command) (*Result, e
 
 	// 2) Ensure user_identities row, reusing UpsertUserIdentity (T-001.10).
 	//    provider_id falls back to email; validate() requires both non-empty.
-	providerID := email
+	providerID := strings.TrimSpace(cmd.ProviderID)
 	if providerID == "" {
-		providerID = firebaseUID
+		providerID = email
 	}
 	if err := s.users.UpsertUserIdentity(ctx, domainuser.UserIdentity{
-		UserID:      userID,
-		FirebaseUID: firebaseUID,
-		Provider:    provider,
-		ProviderID:  providerID,
-		Email:       email,
+		UserID:        userID,
+		FirebaseUID:   firebaseUID,
+		Provider:      provider,
+		ProviderID:    providerID,
+		Email:         email,
+		EmailVerified: cmd.EmailVerified,
 	}); err != nil {
 		return nil, fmt.Errorf("upsert user identity: %w", err)
 	}
@@ -111,14 +130,16 @@ func (s *Service) RegisterWithCode(ctx context.Context, cmd Command) (*Result, e
 		return nil, fmt.Errorf("ensure athlete profile: %w", err)
 	}
 
-	// 4) Validate coach_code: a pending, not-expired invite, OR an
-	//    authenticated coach. Then find the coach.
-	coachID, acceptedInviteID, valid, err := s.resolveCoach(ctx, coachCode, strings.TrimSpace(cmd.AuthenticatedCoachID))
+	// 4) Validate coach_code: a pending, not-expired invite whose email
+	//    matches the authenticated verified email, OR an authenticated coach.
+	//    Then find the coach. An invalid code is non-blocking only.
+	coachID, acceptedInviteID, valid, err := s.resolveCoach(ctx, coachCode, strings.TrimSpace(cmd.AuthenticatedCoachID), email)
 	if err != nil {
 		return nil, err
 	}
 
 	// 5) Link athlete to coach and accept the pending invite, atomically.
+	//    F2: athlete id is always the token-derived id (never arbitrary).
 	if valid {
 		if err := s.invites.LinkAthleteToCoach(ctx, coachID, userID, acceptedInviteID); err != nil {
 			return nil, fmt.Errorf("link athlete to coach: %w", err)
@@ -139,13 +160,19 @@ func (s *Service) RegisterWithCode(ctx context.Context, cmd Command) (*Result, e
 
 // resolveCoach validates coachCode. It returns (coachID, acceptedInviteID,
 // valid). acceptedInviteID is set only when a pending invite matched.
-func (s *Service) resolveCoach(ctx context.Context, coachCode, authenticatedCoachID string) (string, string, bool, error) {
-	// Pending invite path: coach_code + status='pending' + not expired.
+//
+// Security F2: a pending invite only matches when its email matches the
+// authenticated verified email (case-insensitive). Link-only invites with no
+// email are not email-bound. A pending invite is accepted only after this
+// check; an invalid/mismatched code never links and is non-blocking.
+func (s *Service) resolveCoach(ctx context.Context, coachCode, authenticatedCoachID, authenticatedEmail string) (string, string, bool, error) {
+	// Pending invite path: coach_code + status='pending' + not expired +
+	// invite email match.
 	inv, err := s.invites.FindPendingInviteByCoachCode(ctx, coachCode)
 	if err != nil {
 		return "", "", false, fmt.Errorf("find pending invite: %w", err)
 	}
-	if inv != nil && strings.TrimSpace(inv.CoachID) != "" {
+	if inv != nil && strings.TrimSpace(inv.CoachID) != "" && inviteEmailMatches(inv.Email, authenticatedEmail) {
 		if s.isActiveCoach(ctx, inv.CoachID) {
 			return inv.CoachID, inv.ID, true, nil
 		}
@@ -157,6 +184,22 @@ func (s *Service) resolveCoach(ctx context.Context, coachCode, authenticatedCoac
 	}
 
 	return "", "", false, nil
+}
+
+// inviteEmailMatches reports whether a pending invite's email matches the
+// authenticated verified email. Invites with no email (link-only coach-code
+// invites) are not email-bound. Comparison is case-insensitive; the
+// authenticated email is required.
+func inviteEmailMatches(inviteEmail, authenticatedEmail string) bool {
+	auth := strings.TrimSpace(authenticatedEmail)
+	if auth == "" {
+		return false
+	}
+	inv := strings.TrimSpace(inviteEmail)
+	if inv == "" {
+		return true
+	}
+	return strings.EqualFold(inv, auth)
 }
 
 // isActiveCoach reports whether coachID names an existing, active coach.

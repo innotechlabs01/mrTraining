@@ -125,8 +125,8 @@ func TestLinkAthleteToCoach_AtomicInsertAndAccept(t *testing.T) {
 	mock.ExpectExec(`INSERT INTO coach_athlete_links \(coach_id, athlete_id, status, is_primary, assigned_at\)`).
 		WithArgs("coach-1", "ath-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`UPDATE pending_invites SET status = 'accepted' WHERE id = \$1 AND status = 'pending'`).
-		WithArgs("inv-1").
+	mock.ExpectExec(`UPDATE pending_invites SET status = 'accepted' WHERE id = \$1 AND coach_id = \$2 AND status = 'pending'`).
+		WithArgs("inv-1", "coach-1").
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 

@@ -35,6 +35,10 @@ const (
 	UserRoleKey contextKey = "user_role"
 	// SessionClaimsKey is the context key for the full Clerk session claims.
 	SessionClaimsKey contextKey = "session_claims"
+	// FirebaseIdentityKey is the context key for the verified Firebase
+	// identity (claims) when authentication used a Firebase ID token.
+	// Nil/absent for Clerk-authenticated requests.
+	FirebaseIdentityKey contextKey = "firebase_identity"
 )
 
 // roleCache caches Clerk user roles to avoid API calls on every request.
@@ -307,7 +311,14 @@ func Authenticate(c *fiber.Ctx, clerkSecretKey string) error {
 			c.Locals(string(UserIDKey), userID)
 			c.Locals(string(AthleteIDKey), userID)
 			c.Locals(string(UserRoleKey), role)
-			// session_claims not populated for Firebase; leave nil.
+			// Expose the verified Firebase claims so handlers can derive
+			// identity (Firebase UID, verified email) from the token rather
+			// than trusting request bodies. session_claims (Clerk) not
+			// populated for Firebase; leave nil.
+			c.Locals(string(FirebaseIdentityKey), identity)
+			if identity.Email != "" {
+				c.Locals(string(UserEmailKey), identity.Email)
+			}
 			return nil
 		}
 		// Firebase verification failed — fall through to Clerk below.
@@ -390,6 +401,18 @@ func GetUserEmail(c *fiber.Ctx) string {
 func GetUserRole(c *fiber.Ctx) string {
 	role, _ := c.Locals(string(UserRoleKey)).(string)
 	return role
+}
+
+// GetFirebaseIdentity returns the verified Firebase identity populated when
+// authentication used a verified Firebase ID token. Returns nil for
+// Clerk-authenticated requests or unauthenticated callers. The returned value
+// is a copy; callers must not mutate shared middleware state.
+func GetFirebaseIdentity(c *fiber.Ctx) *FirebaseIdentity {
+	identity, ok := c.Locals(string(FirebaseIdentityKey)).(FirebaseIdentity)
+	if !ok {
+		return nil
+	}
+	return &identity
 }
 
 // GetSessionClaims extracts the full Clerk session claims from Fiber context.

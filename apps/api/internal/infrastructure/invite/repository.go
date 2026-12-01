@@ -282,8 +282,8 @@ func (r *Repository) LinkAthleteToCoach(ctx context.Context, coachID, athleteID,
 
 	if strings.TrimSpace(acceptedInviteID) != "" {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE pending_invites SET status = 'accepted' WHERE id = $1 AND status = 'pending'`,
-			acceptedInviteID); err != nil {
+			`UPDATE pending_invites SET status = 'accepted' WHERE id = $1 AND coach_id = $2 AND status = 'pending'`,
+			acceptedInviteID, coachID); err != nil {
 			return fmt.Errorf("link athlete to coach: accept invite: %w", err)
 		}
 	}

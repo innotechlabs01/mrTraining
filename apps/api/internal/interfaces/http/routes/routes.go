@@ -913,11 +913,11 @@ func RegisterPublicTestimonialRoutes(pub fiber.Router, handler *handlers.Testimo
 }
 
 // RegisterPublicAuthRoutes registers authentication routes outside the auth
-// group. Registration cannot require an existing session; an optional bearer
-// token is honored when present (an authenticated coach satisfies coach
-// validation, T-001.12).
+// group. Security F1: registration-with-code requires a verified Firebase ID
+// token (middleware.RequireAuth, NOT OptionalAuth); athlete identity is
+// derived from verified token claims, never from the request body.
 func RegisterPublicAuthRoutes(app fiber.Router, handler *handlers.RegisterWithCodeHandler, clerkSecretKey string) {
 	app.Post("/api/v1/auth/register-with-code",
-		middleware.OptionalAuth(clerkSecretKey),
+		middleware.RequireAuth(clerkSecretKey),
 		handler.RegisterWithCode)
 }
