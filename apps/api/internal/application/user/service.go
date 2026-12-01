@@ -237,6 +237,16 @@ func (s *Service) EnsureUser(ctx context.Context, id, email, name, role string) 
 	return nil
 }
 
+// UpsertUserIdentity inserts or updates an external authentication identity
+// for an existing user. Called after the users row has been upserted; the
+// uniqueness key is (firebase_uid, provider).
+func (s *Service) UpsertUserIdentity(ctx context.Context, identity user.UserIdentity) error {
+	if err := s.repo.UpsertUserIdentity(ctx, identity); err != nil {
+		return fmt.Errorf("upsert user identity: %w", err)
+	}
+	return nil
+}
+
 // EnsureCoach idempotently creates the coach profile row with a generated
 // coach_code. Used for coach provisioning.
 func (s *Service) EnsureCoach(ctx context.Context, userID, email, name string) error {

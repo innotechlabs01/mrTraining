@@ -49,6 +49,12 @@ type Repository interface {
 	// Used for auto-provisioning when the Clerk webhook missed user.created.
 	EnsureUser(ctx context.Context, id, email, name, role string) error
 
+	// UpsertUserIdentity inserts or updates an external authentication identity
+	// in public.user_identities for an existing users row. Called after the
+	// users row has been upserted. The uniqueness key is (firebase_uid, provider).
+	// Returns an error if the identity is invalid or on database failure.
+	UpsertUserIdentity(ctx context.Context, identity UserIdentity) error
+
 	// EnsureCoach idempotently creates the coaches profile row with a
 	// generated coach_code.
 	EnsureCoach(ctx context.Context, userID, email, name string) error

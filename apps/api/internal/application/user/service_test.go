@@ -11,6 +11,7 @@ import (
 
 // mockRepository implements user.Repository for testing.
 type mockRepository struct {
+	upsertUserIdentityFn func(ctx context.Context, identity userdomain.UserIdentity) error
 	getByIDFn            func(ctx context.Context, id string) (*userdomain.User, error)
 	getByEmailFn         func(ctx context.Context, email string) (*userdomain.User, error)
 	createFn             func(ctx context.Context, user *userdomain.User) error
@@ -72,6 +73,13 @@ func (m *mockRepository) UpdateCoachOnboarding(ctx context.Context, userID strin
 }
 
 func (m *mockRepository) EnsureUser(ctx context.Context, id, email, name, role string) error {
+	return nil
+}
+
+func (m *mockRepository) UpsertUserIdentity(ctx context.Context, identity userdomain.UserIdentity) error {
+	if m.upsertUserIdentityFn != nil {
+		return m.upsertUserIdentityFn(ctx, identity)
+	}
 	return nil
 }
 

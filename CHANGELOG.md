@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- [be] T-001.10: poblar `user_identities`: `UpsertUserIdentity` (dominio `user.UserIdentity`/`IdentityProvider` email|google|apple + repositorio + servicio app) ejecuta `INSERT INTO public.user_identities(...) ON CONFLICT (firebase_uid, provider) DO UPDATE SET provider_id/email/email_verified/updated_at=NOW()` después del upsert de `users` — @dev-backend (PR pending)
+
 ### Security
 - [db] Migration `441_user_identities_rls.sql`: enables Row Level Security on `user_identities`, grants `SELECT, INSERT, UPDATE, DELETE` to `mr_training_app`, adds per-user RLS policy (own row via `app.current_user_id`, app role for provisioning, admin/system roles) — @frg (PR pending)
 
