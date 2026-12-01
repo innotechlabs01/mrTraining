@@ -17,9 +17,9 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
 }));
 jest.mock('@invertase/react-native-apple-authentication', () => ({
   __esModule: true,
-  default: { performRequest: jest.fn(async () => ({ identityToken: 'a-id', nonce: 'a-nonce', user: '', fullName: null, email: null })) },
+  appleAuth: { isSupported: true, performRequest: jest.fn(async () => ({ identityToken: 'a-id', nonce: 'a-nonce', user: '', fullName: null, email: null })) },
   AppleRequestOperation: { LOGIN: 1 },
-  AppleRequestScope: { FULL_NAME: 0, EMAIL: 1 },
+  AppleRequestScope: { FULL_NAME: 1, EMAIL: 0 },
 }));
 
 test('signInWithGoogle signs in with Firebase credential from Google idToken', async () => {
@@ -34,4 +34,23 @@ test('signInWithApple signs in with Firebase credential from Apple identityToken
   const res = await signInWithApple();
   expect(res.uid).toBe('uid-1');
   expect(signInWithCredential).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ providerId: 'apple.com', token: 'a-id', secret: 'a-nonce' }));
+});
+
+test('signInWithApple requests LOGIN with FULL_NAME + EMAIL scopes', async () => {
+  const appleAuth = jest.requireMock('@invertase/react-native-apple-authentication').appleAuth;
+  await signInWithApple();
+  expect(appleAuth.performRequest).toHaveBeenCalledWith({ requestedOperation: 1, requestedScopes: [1, 0] });
+});
+
+test('signInWithApple throws when Apple returns no identityToken', async () => {
+  const appleAuth = jest.requireMock('@invertase/react-native-apple-authentication').appleAuth;
+  appleAuth.performRequest.mockResolvedValueOnce({ identityToken: null, nonce: 'a-nonce', user: '', fullName: null, email: null });
+  await expect(signInWithApple()).rejects.toThrow('no identityToken');
+});
+
+test('signInWithApple throws when Apple sign-in is not supported (not iOS 13+)', async () => {
+  const appleAuth = jest.requireMock('@invertase/react-native-apple-authentication').appleAuth;
+  appleAuth.isSupported = false;
+  await expect(signInWithApple()).rejects.toThrow('only supported on iOS');
+  appleAuth.isSupported = true;
 });
