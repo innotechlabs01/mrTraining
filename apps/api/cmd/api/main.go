@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -262,6 +263,27 @@ func main() {
 	var wiring RouteWiringResult
 	if cfg.ClerkSecretKey != "" || firebaseEnabled {
 		api := server.App.Group("/api/v1")
+
+		// Security T-001.21: enforce Clerk users.is_active=1 and set the RLS
+		// user context (app.current_user_id) on every authenticated request.
+		// Both are no-ops when stdlibDB is nil (no database configured).
+		if stdlibDB != nil {
+			middleware.SetClerkActiveChecker(func(ctx context.Context, userID string) (bool, error) {
+				var isActive bool
+				err := stdlibDB.QueryRowContext(ctx, `SELECT is_active FROM users WHERE id = $1`, userID).Scan(&isActive)
+				if errors.Is(err, sql.ErrNoRows) {
+					return false, nil
+				}
+				if err != nil {
+					return false, err
+				}
+				return isActive, nil
+			})
+			middleware.SetCurrentUserIDSetter(func(ctx context.Context, userID string) error {
+				_, err := stdlibDB.ExecContext(ctx, `SELECT set_config('app.current_user_id', $1, true)`, userID)
+				return err
+			})
+		}
 
 		api.Use(middleware.RequireAuth(cfg.ClerkSecretKey))
 		wiring = registerProtectedRoutesWithDeps(ctx, server.App, api, pub, cfg, db, log, RouteRuntimeDeps{

@@ -2,12 +2,14 @@ package user
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 
+	apperrors "github.com/innotechlabs01/mr-training-api/internal/errors"
 	domainuser "github.com/innotechlabs01/mr-training-api/internal/domain/user"
 )
 
@@ -29,9 +31,9 @@ func TestResolveFirebaseUser_ExistingUserByFirebaseUID(t *testing.T) {
 	}
 	defer db.Close()
 
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id, role FROM users WHERE firebase_uid = $1`)).
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id, role, is_active FROM users WHERE firebase_uid = $1`)).
 		WithArgs("fb-uid-existing").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "role"}).AddRow("user-1", "coach"))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "is_active"}).AddRow("user-1", "coach", true))
 
 	repo := NewRepository(db)
 	userID, role, err := repo.ResolveFirebaseUser(context.Background(), domainuser.FirebaseProfile{FirebaseUID: "fb-uid-existing"})
@@ -57,9 +59,9 @@ func TestResolveFirebaseUser_JITProvisionsUserThenIdentity(t *testing.T) {
 	profile := newFirebaseProfile()
 
 	// No users row matches firebase_uid.
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id, role FROM users WHERE firebase_uid = $1`)).
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id, role, is_active FROM users WHERE firebase_uid = $1`)).
 		WithArgs(profile.FirebaseUID).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "role"}))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "is_active"}))
 
 	mock.ExpectBegin()
 	mock.ExpectExec(regexp.QuoteMeta(`SELECT set_config('app.current_user_id', $1, true)`)).
@@ -140,8 +142,8 @@ func TestResolveFirebaseUser_JITIdentityUsesFirebaseProviderMapping(t *testing.T
 			}
 			defer db.Close()
 
-			mock.ExpectQuery(`SELECT id, role FROM users WHERE firebase_uid`).
-				WillReturnRows(sqlmock.NewRows([]string{"id", "role"}))
+			mock.ExpectQuery(`SELECT id, role, is_active FROM users WHERE firebase_uid`).
+				WillReturnRows(sqlmock.NewRows([]string{"id", "role", "is_active"}))
 			mock.ExpectBegin()
 			mock.ExpectExec(`set_config`).WillReturnResult(sqlmock.NewResult(0, 1))
 			mock.ExpectQuery(`INSERT INTO users`).
@@ -176,8 +178,8 @@ func TestResolveFirebaseUser_JITDefaultsNameAndEmail(t *testing.T) {
 	}
 	defer db.Close()
 
-	mock.ExpectQuery(`SELECT id, role FROM users WHERE firebase_uid`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "role"}))
+	mock.ExpectQuery(`SELECT id, role, is_active FROM users WHERE firebase_uid`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "is_active"}))
 	mock.ExpectBegin()
 	mock.ExpectExec(`set_config`).WillReturnResult(sqlmock.NewResult(0, 1))
 	// no email/name claims: email falls back to firebase_uid, name to email.
@@ -220,8 +222,8 @@ func TestResolveFirebaseUser_RollsBackWhenIdentityUpsertFails(t *testing.T) {
 	}
 	defer db.Close()
 
-	mock.ExpectQuery(`SELECT id, role FROM users WHERE firebase_uid`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "role"}))
+	mock.ExpectQuery(`SELECT id, role, is_active FROM users WHERE firebase_uid`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "is_active"}))
 	mock.ExpectBegin()
 	mock.ExpectExec(`set_config`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO users`).
@@ -232,6 +234,33 @@ func TestResolveFirebaseUser_RollsBackWhenIdentityUpsertFails(t *testing.T) {
 	repo := NewRepository(db)
 	if _, _, err := repo.ResolveFirebaseUser(context.Background(), newFirebaseProfile()); err == nil {
 		t.Fatal("expected error when identity upsert fails")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet expectations: %v", err)
+	}
+}
+
+// Security: existing but inactive user (is_active=0) is rejected with Forbidden,
+// not provisioned.
+func TestResolveFirebaseUser_InactiveUserRejected(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock: %v", err)
+	}
+	defer db.Close()
+
+	// User exists but is_active=0.
+	mock.ExpectQuery(`SELECT id, role, is_active FROM users WHERE firebase_uid`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "is_active"}).AddRow("user-inactive", "coach", false))
+
+	repo := NewRepository(db)
+	_, _, err = repo.ResolveFirebaseUser(context.Background(), domainuser.FirebaseProfile{FirebaseUID: "fb-uid-inactive"})
+	if err == nil {
+		t.Fatal("expected Forbidden error for inactive user")
+	}
+	var appErr *apperrors.AppError
+	if !errors.As(err, &appErr) || appErr.Status != 403 {
+		t.Fatalf("expected 403 Forbidden for inactive user, got %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet expectations: %v", err)

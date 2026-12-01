@@ -77,7 +77,7 @@ func (m *mockUserService) SoftDeleteUser(ctx context.Context, userID string) err
 // mockInviteService implements inviteLinker for testing.
 type mockInviteService struct {
 	getByCodeFn    func(ctx context.Context, code string) (*invite.Invite, error)
-	acceptInviteFn func(ctx context.Context, code, athleteID string) (*invite.AcceptResult, error)
+	acceptInviteFn func(ctx context.Context, code, athleteID, authenticatedEmail string) (*invite.AcceptResult, error)
 }
 
 func (m *mockInviteService) GetByCode(ctx context.Context, code string) (*invite.Invite, error) {
@@ -87,9 +87,9 @@ func (m *mockInviteService) GetByCode(ctx context.Context, code string) (*invite
 	return nil, errors.New("not implemented")
 }
 
-func (m *mockInviteService) AcceptInvite(ctx context.Context, code, athleteID string) (*invite.AcceptResult, error) {
+func (m *mockInviteService) AcceptInvite(ctx context.Context, code, athleteID, authenticatedEmail string) (*invite.AcceptResult, error) {
 	if m.acceptInviteFn != nil {
-		return m.acceptInviteFn(ctx, code, athleteID)
+		return m.acceptInviteFn(ctx, code, athleteID, authenticatedEmail)
 	}
 	return nil, errors.New("not implemented")
 }
@@ -421,7 +421,7 @@ func TestClerkWebhook_PublicMetadataRoleAthlete_ProvisionsAthlete(t *testing.T) 
 		getByCodeFn: func(ctx context.Context, code string) (*invite.Invite, error) {
 			return &invite.Invite{CoachID: "coach_1"}, nil
 		},
-		acceptInviteFn: func(ctx context.Context, code, athleteID string) (*invite.AcceptResult, error) {
+		acceptInviteFn: func(ctx context.Context, code, athleteID, authenticatedEmail string) (*invite.AcceptResult, error) {
 			return &invite.AcceptResult{CoachName: "Coach One"}, nil
 		},
 	}

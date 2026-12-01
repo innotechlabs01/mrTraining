@@ -18,7 +18,7 @@ import (
 
 type routeFakeFirebase struct{ token *auth.Token }
 
-func (f routeFakeFirebase) VerifyIDToken(ctx context.Context, idToken string) (*auth.Token, error) {
+func (f routeFakeFirebase) VerifyIDTokenAndCheckRevoked(ctx context.Context, idToken string) (*auth.Token, error) {
 	return f.token, nil
 }
 

@@ -180,10 +180,10 @@ func (r *Repository) UpsertCoachCodeInvite(ctx context.Context, inv *invite.Pend
 }
 
 // FindPendingInviteByCoachCode returns the pending, not-expired invite for a
-// coach code (case-insensitive). Returns (nil, nil) when no pending invite
-// matches or every match has expired. expires_at is stored as text; expiry is
-// evaluated in Go so a malformed timestamp is treated as expired rather than
-// failing the query.
+// coach code (case-insensitive) whose coach is active (is_active=1).
+// Returns (nil, nil) when no pending invite matches, it has expired, or the
+// coach is not active. expires_at is stored as text; expiry is evaluated in Go
+// so a malformed timestamp is treated as expired rather than failing the query.
 func (r *Repository) FindPendingInviteByCoachCode(ctx context.Context, coachCode string) (*invite.PendingInvite, error) {
 	normalized := strings.ToUpper(strings.TrimSpace(coachCode))
 	if normalized == "" {
@@ -191,9 +191,10 @@ func (r *Repository) FindPendingInviteByCoachCode(ctx context.Context, coachCode
 	}
 
 	rows, err := r.exec.QueryContext(ctx,
-		`SELECT id, coach_id, email, COALESCE(clerk_invitation_id, ''), status, created_at, expires_at, COALESCE(coach_code, '')
-		 FROM pending_invites
-		 WHERE UPPER(coach_code) = $1 AND status = 'pending'`, normalized)
+		`SELECT pi.id, pi.coach_id, pi.email, COALESCE(pi.clerk_invitation_id, ''), pi.status, pi.created_at, pi.expires_at, COALESCE(pi.coach_code, '')
+		 FROM pending_invites pi
+		 INNER JOIN coaches c ON c.id = pi.coach_id AND c.is_active = 1
+		 WHERE UPPER(pi.coach_code) = $1 AND pi.status = 'pending'`, normalized)
 	if err != nil {
 		return nil, fmt.Errorf("find pending invite by coach code: %w", err)
 	}

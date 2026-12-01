@@ -7,6 +7,8 @@ import (
 
 	domaininvite "github.com/innotechlabs01/mr-training-api/internal/domain/invite"
 	domainuser "github.com/innotechlabs01/mr-training-api/internal/domain/user"
+
+	apperrors "github.com/innotechlabs01/mr-training-api/internal/errors"
 )
 
 // --- fakes ---
@@ -440,5 +442,30 @@ func TestInviteEmailMatches(t *testing.T) {
 				t.Fatalf("inviteEmailMatches(%q,%q)=%v want %v", tt.invite, tt.auth, got, tt.want)
 			}
 		})
+	}
+}
+
+// Security: is_active=0 user is rejected (403) in register-with-code.
+func TestRegisterWithCode_InactiveUserRejected(t *testing.T) {
+	users := &fakeUsers{
+		resolveErr: apperrors.Forbidden("user is not active"),
+	}
+	invites := &fakeInvites{}
+	svc := NewService(users, invites)
+
+	cmd := validCommand()
+	_, err := svc.RegisterWithCode(context.Background(), cmd)
+	if err == nil {
+		t.Fatal("expected error for inactive user")
+	}
+	var appErr *apperrors.AppError
+	if !errors.As(err, &appErr) || appErr.Status != 403 {
+		t.Fatalf("expected 403 Forbidden for inactive user, got %v", err)
+	}
+	if users.resolveCalls != 1 {
+		t.Fatal("resolve should be called even for inactive user (to detect inactivity)")
+	}
+	if invites.linkCalls != 0 {
+		t.Fatal("inactive user must not link coach")
 	}
 }

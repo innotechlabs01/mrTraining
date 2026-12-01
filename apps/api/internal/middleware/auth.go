@@ -4,6 +4,7 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"go.uber.org/zap"
 
+	apperrors "github.com/innotechlabs01/mr-training-api/internal/errors"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/cache"
 	"github.com/innotechlabs01/mr-training-api/internal/logger"
 	"github.com/innotechlabs01/mr-training-api/pkg/resilience"
@@ -62,10 +64,10 @@ var (
 	userResolver func(ctx context.Context, identity FirebaseIdentity) (userID, role string, err error)
 )
 
-// FirebaseVerifier verifies Firebase Auth ID tokens. Satisfied by
-// *firebase auth.Client; abstracted for testing.
+// FirebaseVerifier verifies Firebase Auth ID tokens AND checks revocation.
+// Satisfied by *firebase auth.Client; abstracted for testing.
 type FirebaseVerifier interface {
-	VerifyIDToken(ctx context.Context, idToken string) (*auth.Token, error)
+	VerifyIDTokenAndCheckRevoked(ctx context.Context, idToken string) (*auth.Token, error)
 }
 
 // FirebaseIdentity carries the verified claims from a Firebase ID token
@@ -114,6 +116,27 @@ func SetRoleFallback(fn func(ctx context.Context, userID string) string) {
 	roleFallbackMu.Lock()
 	defer roleFallbackMu.Unlock()
 	roleFallbackFn = fn
+}
+
+// clerkActiveChecker verifies a Clerk-authenticated user is active
+// (users.is_active = 1) before allowing the request through RequireAuth.
+var clerkActiveChecker func(ctx context.Context, userID string) (bool, error)
+
+// SetClerkActiveChecker registers a DB-backed check for Clerk user active
+// status. Enforced in the Clerk fallback path of RequireAuth (T-001.21 item 2).
+func SetClerkActiveChecker(fn func(ctx context.Context, userID string) (bool, error)) {
+	clerkActiveChecker = fn
+}
+
+// currentUserIDSetter sets app.current_user_id in the Postgres session for
+// RLS enforcement on user_identities and other RLS-protected tables.
+var currentUserIDSetter func(ctx context.Context, userID string) error
+
+// SetCurrentUserIDSetter registers a function that sets the RLS user context
+// for the current request. Called from RequireAuth after successful auth
+// (T-001.21 item 3).
+func SetCurrentUserIDSetter(fn func(ctx context.Context, userID string) error) {
+	currentUserIDSetter = fn
 }
 
 type roleCacheEntry struct {
@@ -300,12 +323,25 @@ func Authenticate(c *fiber.Ctx, clerkSecretKey string) error {
 	// Try Firebase Auth first (mobile clients with email/password, Google, Apple).
 	if firebaseAuthClient != nil && userResolver != nil {
 		jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
-		tokenInfo, verr := firebaseAuthClient.VerifyIDToken(jwtCtx, token)
+		tokenInfo, verr := firebaseAuthClient.VerifyIDTokenAndCheckRevoked(jwtCtx, token)
 		cancel()
 		if verr == nil {
 			identity := firebaseIdentityFromToken(tokenInfo)
+			// Security: require verified email BEFORE just-in-time provisioning.
+			// An unverified email must return 403 without creating users/user_identities rows.
+			if !identity.EmailVerified {
+				return fiber.NewError(fiber.StatusForbidden, "email not verified")
+			}
 			userID, role, rerr := userResolver(reqCtx, identity)
-			if rerr != nil || userID == "" {
+			if rerr != nil {
+				// Distinguish inactive-user (403) from not-found (401).
+				var appErr *apperrors.AppError
+				if errors.As(rerr, &appErr) && appErr.Status == fiber.StatusForbidden {
+					return fiber.NewError(fiber.StatusForbidden, appErr.Message)
+				}
+				return fiber.NewError(fiber.StatusUnauthorized, "user not found")
+			}
+			if userID == "" {
 				return fiber.NewError(fiber.StatusUnauthorized, "user not found")
 			}
 			c.Locals(string(UserIDKey), userID)
@@ -319,9 +355,24 @@ func Authenticate(c *fiber.Ctx, clerkSecretKey string) error {
 			if identity.Email != "" {
 				c.Locals(string(UserEmailKey), identity.Email)
 			}
+			// RLS FORCED: set app.current_user_id so RLS on user_identities and
+			// other RLS-protected tables is enforced for this request
+			// (T-001.21 item 3).
+			if currentUserIDSetter != nil {
+				if rerr := currentUserIDSetter(reqCtx, userID); rerr != nil {
+					return fiber.NewError(fiber.StatusInternalServerError, "failed to set user context")
+				}
+			}
 			return nil
 		}
-		// Firebase verification failed — fall through to Clerk below.
+		// Firebase verification failed. A revoked ID token must be rejected
+		// (401) rather than falling through to Clerk (T-001.21 item 1).
+		// The Firebase Admin SDK returns an error whose message contains
+		// "revoked" for revoked/disabled ID tokens.
+		if verr != nil && strings.Contains(verr.Error(), "revoked") {
+			return fiber.NewError(fiber.StatusUnauthorized, "firebase id token revoked")
+		}
+		// Any other Firebase verification failure — fall through to Clerk below.
 	}
 
 	// Fall back to Clerk JWT verification (web clients).
@@ -377,6 +428,26 @@ func Authenticate(c *fiber.Ctx, clerkSecretKey string) error {
 	c.Locals(string(AthleteIDKey), userID)
 	c.Locals(string(UserRoleKey), role)
 	c.Locals(string(SessionClaimsKey), claims)
+
+	// Clerk: enforce users.is_active = 1. Inactive Clerk users are rejected
+	// (T-001.21 item 2). Clerk users with is_active = 1 remain supported.
+	if clerkActiveChecker != nil {
+		active, err := clerkActiveChecker(reqCtx, userID)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "failed to verify user status")
+		}
+		if !active {
+			return fiber.NewError(fiber.StatusForbidden, "user is not active")
+		}
+	}
+
+	// RLS FORCED: set app.current_user_id so RLS on user_identities and other
+	// RLS-protected tables is enforced for this request (T-001.21 item 3).
+	if currentUserIDSetter != nil {
+		if rerr := currentUserIDSetter(reqCtx, userID); rerr != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "failed to set user context")
+		}
+	}
 
 	return nil
 }

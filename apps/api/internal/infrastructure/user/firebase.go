@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	apperrors "github.com/innotechlabs01/mr-training-api/internal/errors"
 	domainuser "github.com/innotechlabs01/mr-training-api/internal/domain/user"
 )
 
@@ -44,30 +45,37 @@ func (r *Repository) ResolveFirebaseUser(ctx context.Context, profile domainuser
 		return "", "", fmt.Errorf("firebase uid is required")
 	}
 
-	userID, role, err := r.userByFirebaseUID(ctx, firebaseUID)
+	userID, role, isActive, err := r.userByFirebaseUID(ctx, firebaseUID)
 	if err != nil {
 		return "", "", err
 	}
 	if userID != "" {
+		if !isActive {
+			// User exists but is deactivated: reject with 403, do not provision.
+			return "", "", apperrors.Forbidden("user is not active")
+		}
 		return userID, role, nil
 	}
 
 	return r.provisionFirebaseUser(ctx, profile, firebaseUID)
 }
 
-// userByFirebaseUID returns (userID, role) for an existing users row, or
-// empty strings when no row matches firebase_uid.
-func (r *Repository) userByFirebaseUID(ctx context.Context, firebaseUID string) (string, string, error) {
+// userByFirebaseUID returns (userID, role, isActive) for an existing users row,
+// or empty values when no row matches firebase_uid. Only active users (is_active=1)
+// are returned; inactive users are treated as not-found so callers can
+// distinguish "not provisioned yet" from "provisioned but deactivated".
+func (r *Repository) userByFirebaseUID(ctx context.Context, firebaseUID string) (string, string, bool, error) {
 	var userID, role string
+	var isActive bool
 	err := r.db.QueryRowContext(ctx,
-		`SELECT id, role FROM users WHERE firebase_uid = $1`, firebaseUID).Scan(&userID, &role)
+		`SELECT id, role, is_active FROM users WHERE firebase_uid = $1`, firebaseUID).Scan(&userID, &role, &isActive)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", nil
+		return "", "", false, nil
 	}
 	if err != nil {
-		return "", "", fmt.Errorf("resolve firebase user: %w", err)
+		return "", "", false, fmt.Errorf("resolve firebase user: %w", err)
 	}
-	return userID, role, nil
+	return userID, role, isActive, nil
 }
 
 // provisionFirebaseUser creates the users row and then the user_identities

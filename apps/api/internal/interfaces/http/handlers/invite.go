@@ -40,10 +40,30 @@ func NewInviteHandler(service *inviteapp.Service, userService *userapp.Service, 
 
 // AcceptInvite handles POST /invites/accept.
 // Links the authenticated athlete to the coach referenced by the invite code.
+//
+// Security (F1): RequireAuth (already applied by the route group) plus a
+// verified Firebase ID token with a verified email. Clerk-authenticated
+// callers cannot accept invites.
+// Security (F2): the invite email must match the authenticated verified email
+// (case-insensitive); the athlete id is always the token-derived id, never
+// caller-supplied; invalid/expired/mismatched invites are non-blocking.
 func (h *InviteHandler) AcceptInvite(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	if userID == "" {
 		return appresponse.Error(c, fiber.StatusUnauthorized, "user not authenticated")
+	}
+
+	// F1: require a verified Firebase ID token with a verified email.
+	identity := middleware.GetFirebaseIdentity(c)
+	if identity == nil {
+		return appresponse.Error(c, fiber.StatusForbidden, "verified Firebase ID token required")
+	}
+	email := strings.TrimSpace(identity.Email)
+	if email == "" {
+		return appresponse.Error(c, fiber.StatusForbidden, "verified email claim required")
+	}
+	if !identity.EmailVerified {
+		return appresponse.Error(c, fiber.StatusForbidden, "email not verified")
 	}
 
 	var req dto.AcceptInviteRequest
@@ -51,7 +71,7 @@ func (h *InviteHandler) AcceptInvite(c *fiber.Ctx) error {
 		return appresponse.Error(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
-	result, err := h.service.AcceptInvite(middleware.RequestContext(c), req.Code, userID)
+	result, err := h.service.AcceptInvite(middleware.RequestContext(c), req.Code, userID, email)
 	if err != nil {
 		return appresponse.Error(c, fiber.StatusBadRequest, err.Error())
 	}
