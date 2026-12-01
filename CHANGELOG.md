@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 30-11-2026
+
+### Added
+- [db] Migración `440_firebase_auth_user_identities.sql`: agrega columna `firebase_uid` en `users`, tabla `user_identities` para vincular proveedores Firebase (email/google/apple), y columna `coach_code` en `pending_invites` (sincronizada en Local + Supabase QA) — @frg (PR pending)
+
 ## [0.0.4] - 29-11-2026
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "@mrtraining/mobile",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "main": "index.ts",
   "packageManager": "npm@10.9.0",
   "scripts": {
@@ -8,6 +8,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "start:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli start",
+    "android:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli run:android",
+    "prebuild:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli prebuild --platform android",
+    "config:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli config --type public",
     "test": "jest --passWithNoTests",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
