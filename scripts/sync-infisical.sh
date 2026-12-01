@@ -206,7 +206,6 @@ sync_qa_to_gcp_secret_manager() {
 
   # 2. Mobile QA secrets (apps/mobile/.env.qa)
   if [[ -f "$ENV_MOBILE_QA" ]]; then
-    upsert_gsm_if_changed "MOBILE_QA_EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY" "$(read_env_key "$ENV_MOBILE_QA" EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY)"
     upsert_gsm_if_changed "MOBILE_QA_EXPO_PUBLIC_GO_API_URL"            "$(read_env_key "$ENV_MOBILE_QA" EXPO_PUBLIC_GO_API_URL)"
   fi
 }

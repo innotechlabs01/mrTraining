@@ -19,7 +19,6 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 google-services*.json
-!google-services.json
 !google-services.qa.json
 
 # Metro
@@ -37,6 +36,7 @@ yarn-error.*
 # local env files
 .env
 .env*.local
+.env.*
 
 # typescript
 *.tsbuildinfo
