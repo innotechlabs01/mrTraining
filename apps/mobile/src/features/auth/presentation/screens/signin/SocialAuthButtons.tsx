@@ -2,13 +2,26 @@ import React, { useState } from 'react';
 import { Platform, Pressable, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Constants from 'expo-constants';
 import { getAuth } from '@react-native-firebase/auth';
 import { showToast } from '../../../../../shared/components/ui/Toast';
 import { signInWithGoogle, signInWithApple } from '../../../../../infrastructure/auth/socialAuth';
 import { registerFirebaseUserWithCoachCode } from '../../../services/registerWithCode';
 import type { RootStackParamList } from '../../../../../navigation/Navigation';
 
-const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
+/** webClientId (Firebase Web OAuth client ID). Env first; app.config.js `extra.googleWebClientId` as fallback. */
+function readGoogleWebClientId(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  if (typeof fromEnv === 'string' && fromEnv.length > 0) return fromEnv;
+  const extra: unknown = Constants.expoConfig?.extra;
+  if (extra && typeof extra === 'object' && 'googleWebClientId' in extra) {
+    const value = extra.googleWebClientId;
+    if (typeof value === 'string' && value.length > 0) return value;
+  }
+  return '';
+}
+
+const WEB_CLIENT_ID = readGoogleWebClientId();
 
 export function SocialAuthButtons() {
   const [loading, setLoading] = useState(false);

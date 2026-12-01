@@ -10,6 +10,10 @@ const QA_ANDROID_PACKAGE = ANDROID_PACKAGES.qa;
 const QA_ANDROID_GOOGLE_SERVICE_FILE = './google-services.qa.json';
 const QA_IOS_BUNDLE_IDENTIFIER = 'com.innotechlabssas.mrtraining.qa';
 const QA_IOS_GOOGLE_SERVICE_FILE = './GoogleService-Info.qa.plist';
+// QA wires QA_* above. Non-QA Firebase needs ./google-services.json + ./GoogleService-Info.plist
+// (downloaded from Firebase Console; never fabricated) plus @react-native-firebase/app wiring.
+// Google native sign-in (@react-native-google-signin + Firebase Auth): webClientId source.
+const GOOGLE_WEB_CLIENT_ID_ENV = 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID';
 const BUILD_PROPERTIES_PLUGIN = 'expo-build-properties';
 const FIREBASE_APP_PLUGIN = '@react-native-firebase/app';
 const FIREBASE_CRASHLYTICS_PLUGIN = '@react-native-firebase/crashlytics';
@@ -100,6 +104,8 @@ module.exports = ({ config }) => {
         'https://mr-training.vercel.app',
       eas: config.extra?.eas,
       appVariant,
+      // Google native sign-in webClientId (Firebase Web OAuth client ID).
+      googleWebClientId: process.env[GOOGLE_WEB_CLIENT_ID_ENV] || null,
       crashlyticsEnabled: firebaseMonitoringEnabled,
       performanceMonitoringEnabled: firebaseMonitoringEnabled,
     },
