@@ -2,7 +2,7 @@
 
 ## TODO
 - [x] T-001.9: dev-database — migración `441_user_identities_rls.sql` (committed 8d0e63c): `ENABLE ROW LEVEL SECURITY` + `GRANT SELECT,INSERT,UPDATE,DELETE ON user_identities TO mr_training_app` + policy. Verificar `migrate-all.sh`.
-- [ ] T-001.21: dev-backend — fix-loop security Medium (apps/api): (1) Firebase `VerifyIDTokenAndCheckRevoked` + revoked→401; (2) Clerk `users.is_active=1` in RequireAuth; (3) RLS FORCED set `app.current_user_id` in RequireAuth. `go build` + `go test ./internal/...` green.
+- [x] T-001.21: dev-backend — fix-loop security Medium (apps/api): (1) Firebase `VerifyIDTokenAndCheckRevoked` + revoked→401; (2) Clerk `users.is_active=1` in RequireAuth; (3) RLS FORCED set `app.current_user_id` in RequireAuth. `go build` + `go test ./internal/...` green. Committed 95e49d5b.
 - [ ] T-001.10: dev-backend — poblar `user_identities`: `INSERT ... ON CONFLICT (firebase_uid, provider) DO UPDATE SET email=..., email_verified=..., provider_id=..., updated_at=NOW()`. provider `email|google|apple`.
 - [ ] T-001.11: dev-backend — JIT provisioning: si `users` no existe por `firebase_uid`, crear `users(id, email, name, role='athlete', is_active=1, firebase_uid=...)`. No 401. 
 - [ ] T-001.12: dev-backend — implementar `POST /api/v1/auth/register-with-code`: body `firebase_uid,email,display_name,coach_code`. Validar `coach_code` en `pending_invites`(status pending, no expirado) o coach autenticado. `users` + `firebase_uid` + `user_identities`. `INSERT INTO coach_athlete_links(coach_id,athlete_id,status='active',is_primary=1) ON CONFLICT DO NOTHING`. `pending_invites.status='accepted'`. Devolver `{userId, role, coachId, coachCodeValid}`. 
