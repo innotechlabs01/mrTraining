@@ -1,7 +1,8 @@
 // Firebase-backed auth hooks: `useUser`, `useAuth`, `useFirebaseSignOut`.
 import { getAuth, signOut, type User } from '@react-native-firebase/auth';
 import { useFirebaseUser } from './FirebaseAuthProvider';
-import { getIdToken, updatePassword as updatePasswordFn, updateProfile } from '@react-native-firebase/auth';
+import { getIdToken, updateProfile } from '@react-native-firebase/auth';
+import { updatePasswordForUser } from './updatePassword';
 
 export type FirebaseAuthUser = {
   id: string;
@@ -42,9 +43,14 @@ function toCompat(u: User | null): FirebaseAuthUser | null {
       await updateProfile(u, { displayName: dn || u.displayName });
     },
     updatePassword: async (params: { currentPassword?: string; newPassword?: string }) => {
-      if (params.newPassword) {
-        await updatePasswordFn(u, params.newPassword);
-      }
+      if (!params.newPassword) return;
+      // Firebase requires a recent login for sensitive ops; re-authenticate
+      // with the current password when provided. Surfaces
+      // `auth/requires-recent-login` as a typed `RequiresRecentLoginError`.
+      await updatePasswordForUser(u, {
+        newPassword: params.newPassword,
+        ...(params.currentPassword ? { currentPassword: params.currentPassword } : {}),
+      });
     },
   };
 }

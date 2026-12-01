@@ -1,14 +1,14 @@
 import React, { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider, keepPreviousData } from '@tanstack/react-query';
 import { persistQueryClient } from '@tanstack/react-query-persist-client';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
-import { getAuth, getIdToken, signOut } from '@react-native-firebase/auth';
+import { getAuth, signOut } from '@react-native-firebase/auth';
 import { AppNavigator } from './Navigation';
 import { setOnSessionExpired } from '../infrastructure/auth/firebaseAuth';
 import { FirebaseAuthProvider, useFirebaseUser } from '../infrastructure/auth/FirebaseAuthProvider';
+import { AppStateRefresh } from '../infrastructure/auth/AppStateRefresh';
 import { useAppFonts } from '../shared/theme/fonts';
 import { registerBackgroundSync } from '../infrastructure/health/background-sync';
 import { initializeCrashlytics } from '../infrastructure/monitoring/crashlytics';
@@ -82,26 +82,6 @@ function FirebaseAuthBootstrap() {
       console.warn('[Auth] Session expired — signing out');
       void signOut(getAuth());
     });
-  }, []);
-
-  return null;
-}
-
-function AppStateRefresh() {
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active' && getAuth().currentUser) {
-        // Pre-emptive token refresh on foreground. A rejection here is most
-        // often a transient network error — it must NOT force a sign-out.
-        const user = getAuth().currentUser;
-        if (user) {
-          getIdToken(user, true).catch((err: unknown) => {
-            console.warn('[AppStateRefresh] token refresh failed', err);
-          });
-        }
-      }
-    });
-    return () => sub.remove();
   }, []);
 
   return null;
