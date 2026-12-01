@@ -5,8 +5,8 @@ package user
 
 import (
 	"context"
-	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
 	"fmt"
+	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
 
 	"github.com/innotechlabs01/mr-training-api/internal/domain/user"
 	"github.com/innotechlabs01/mr-training-api/internal/errors"
@@ -247,6 +247,20 @@ func (s *Service) UpsertUserIdentity(ctx context.Context, identity user.UserIden
 	return nil
 }
 
+// ResolveFirebaseUser maps a verified Firebase identity to (userID, role),
+// applying just-in-time provisioning for Firebase-authed new users (T-001.11):
+// a users row is created when none matches firebase_uid, ordered before the
+// user_identities upsert (UpsertUserIdentity, T-001.10). Clerk auth is
+// unaffected. Returns error on database failure; never "user not found" for a
+// valid Firebase token.
+func (s *Service) ResolveFirebaseUser(ctx context.Context, profile user.FirebaseProfile) (string, string, error) {
+	userID, role, err := s.repo.ResolveFirebaseUser(ctx, profile)
+	if err != nil {
+		return "", "", fmt.Errorf("resolve firebase user: %w", err)
+	}
+	return userID, role, nil
+}
+
 // EnsureCoach idempotently creates the coach profile row with a generated
 // coach_code. Used for coach provisioning.
 func (s *Service) EnsureCoach(ctx context.Context, userID, email, name string) error {
@@ -417,7 +431,9 @@ func (s *Service) SoftDeleteUser(ctx context.Context, userID string) error {
 // SetExecutor propagates a transactional SQL executor into the user repository.
 func (s *Service) SetExecutor(exec database.Executor) *Service {
 	repo := s.repo
-	if r, ok := s.repo.(interface{ WithExecutor(database.Executor) user.Repository }); ok {
+	if r, ok := s.repo.(interface {
+		WithExecutor(database.Executor) user.Repository
+	}); ok {
 		repo = r.WithExecutor(exec)
 	} else if r, ok := s.repo.(interface{ SetExecutor(database.Executor) }); ok {
 		r.SetExecutor(exec)

@@ -20,14 +20,17 @@ import (
 	"google.golang.org/api/option"
 
 	runningapp "github.com/innotechlabs01/mr-training-api/internal/application/running"
+	userapp "github.com/innotechlabs01/mr-training-api/internal/application/user"
 	athleteConsumer "github.com/innotechlabs01/mr-training-api/internal/athlete"
 	"github.com/innotechlabs01/mr-training-api/internal/config"
+	domainuser "github.com/innotechlabs01/mr-training-api/internal/domain/user"
 	"github.com/innotechlabs01/mr-training-api/internal/handlers"
 	cacheinfrastructure "github.com/innotechlabs01/mr-training-api/internal/infrastructure/cache"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/infisical"
 	natsInfra "github.com/innotechlabs01/mr-training-api/internal/infrastructure/nats"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/realtime"
+	userinfra "github.com/innotechlabs01/mr-training-api/internal/infrastructure/user"
 	httphandlers "github.com/innotechlabs01/mr-training-api/internal/interfaces/http/handlers"
 	"github.com/innotechlabs01/mr-training-api/internal/interfaces/http/routes"
 	"github.com/innotechlabs01/mr-training-api/internal/logger"
@@ -144,16 +147,20 @@ func main() {
 					log.Error("failed to initialize firebase auth client", zap.Error(acerr))
 				} else {
 					middleware.SetFirebaseAuth(authClient)
-					middleware.SetUserResolver(func(ctx context.Context, firebaseUID string) (string, string, error) {
-						var userID, role string
-						err := stdlibDB.QueryRowContext(ctx, "SELECT id, role FROM users WHERE firebase_uid = $1", firebaseUID).Scan(&userID, &role)
-						if err != nil {
-							if err == sql.ErrNoRows {
-								return "", "", nil // user will register via /auth/register-with-code
-							}
-							return "", "", err
-						}
-						return userID, role, nil
+					// Firebase-authenticated users are resolved against users.firebase_uid;
+					// unknown Firebase UIDs are just-in-time provisioned (users upsert
+					// before user_identities) instead of returning 401 "user not found".
+					// See T-001.11. Clerk fallback is unaffected.
+					userService := userapp.NewService(userinfra.NewRepository(stdlibDB), nil)
+					middleware.SetUserResolver(func(ctx context.Context, identity middleware.FirebaseIdentity) (string, string, error) {
+						return userService.ResolveFirebaseUser(ctx, domainuser.FirebaseProfile{
+							FirebaseUID:   identity.FirebaseUID,
+							Email:         identity.Email,
+							Name:          identity.Name,
+							EmailVerified: identity.EmailVerified,
+							Provider:      identity.Provider,
+							ProviderID:    identity.ProviderID,
+						})
 					})
 					firebaseEnabled = true
 					log.Info("firebase auth initialized")

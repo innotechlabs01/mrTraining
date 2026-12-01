@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- [be] T-001.11: just-in-time provisioning Firebase — si `users` no tiene fila por `firebase_uid`, se crea `users(id, email, name, role='athlete', is_active=1, firebase_uid=...)` (upsert de `users` ANTES de `user_identities`, misma transacción) reusando `UpsertUserIdentity` (T-001.10); no devuelve 401 "user not found" para usuarios Firebase nuevos; fallback Clerk intacto. `middleware.SetUserResolver` recibe `FirebaseIdentity` (claims verificados); nuevo `user.Service.ResolveFirebaseUser` + `user.Repository.ResolveFirebaseUser`. PostgreSQL. — @dev-backend (PR pending)
 - [be] T-001.10: poblar `user_identities`: `UpsertUserIdentity` (dominio `user.UserIdentity`/`IdentityProvider` email|google|apple + repositorio + servicio app) ejecuta `INSERT INTO public.user_identities(...) ON CONFLICT (firebase_uid, provider) DO UPDATE SET provider_id/email/email_verified/updated_at=NOW()` después del upsert de `users` — @dev-backend (PR pending)
 
 ### Security

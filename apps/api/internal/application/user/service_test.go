@@ -11,18 +11,21 @@ import (
 
 // mockRepository implements user.Repository for testing.
 type mockRepository struct {
-	upsertUserIdentityFn func(ctx context.Context, identity userdomain.UserIdentity) error
-	getByIDFn            func(ctx context.Context, id string) (*userdomain.User, error)
-	getByEmailFn         func(ctx context.Context, email string) (*userdomain.User, error)
-	createFn             func(ctx context.Context, user *userdomain.User) error
-	updateFn             func(ctx context.Context, user *userdomain.User) error
-	getCoachFn           func(ctx context.Context, userID string) (*userdomain.Coach, error)
-	getAthleteProfileFn  func(ctx context.Context, userID string) (*userdomain.AthleteProfile, error)
-	listCoachesFn         func(ctx context.Context) ([]*userdomain.Coach, error)
-	listAthletesByCoachFn  func(ctx context.Context, coachID string) ([]*userdomain.AthleteProfile, error)
-	updateAthleteProfileFn func(ctx context.Context, userID string, profile *userdomain.AthleteProfile) error
+	upsertUserIdentityFn    func(ctx context.Context, identity userdomain.UserIdentity) error
+	getByIDFn               func(ctx context.Context, id string) (*userdomain.User, error)
+	getByEmailFn            func(ctx context.Context, email string) (*userdomain.User, error)
+	createFn                func(ctx context.Context, user *userdomain.User) error
+	updateFn                func(ctx context.Context, user *userdomain.User) error
+	getCoachFn              func(ctx context.Context, userID string) (*userdomain.Coach, error)
+	getAthleteProfileFn     func(ctx context.Context, userID string) (*userdomain.AthleteProfile, error)
+	listCoachesFn           func(ctx context.Context) ([]*userdomain.Coach, error)
+	listAthletesByCoachFn   func(ctx context.Context, coachID string) ([]*userdomain.AthleteProfile, error)
+	updateAthleteProfileFn  func(ctx context.Context, userID string, profile *userdomain.AthleteProfile) error
 	updateCoachOnboardingFn func(ctx context.Context, userID string, coach *userdomain.Coach) error
-	softDeleteUserFn       func(ctx context.Context, userID string) error
+	softDeleteUserFn        func(ctx context.Context, userID string) error
+	resolveFirebaseUserID   string
+	resolveFirebaseUserRole string
+	resolveFirebaseUserErr  error
 }
 
 func (m *mockRepository) SoftDeleteUser(ctx context.Context, userID string) error {
@@ -76,6 +79,10 @@ func (m *mockRepository) EnsureUser(ctx context.Context, id, email, name, role s
 	return nil
 }
 
+func (m *mockRepository) ResolveFirebaseUser(ctx context.Context, profile userdomain.FirebaseProfile) (string, string, error) {
+	return m.resolveFirebaseUserID, m.resolveFirebaseUserRole, m.resolveFirebaseUserErr
+}
+
 func (m *mockRepository) UpsertUserIdentity(ctx context.Context, identity userdomain.UserIdentity) error {
 	if m.upsertUserIdentityFn != nil {
 		return m.upsertUserIdentityFn(ctx, identity)
@@ -99,7 +106,6 @@ func (m *mockRepository) AthleteProfileExists(ctx context.Context, userID string
 	return true, nil
 }
 
-
 func TestGetCurrentUser_Coach(t *testing.T) {
 	mock := &mockRepository{
 		getByIDFn: func(ctx context.Context, id string) (*userdomain.User, error) {
@@ -112,13 +118,13 @@ func TestGetCurrentUser_Coach(t *testing.T) {
 		},
 		getCoachFn: func(ctx context.Context, userID string) (*userdomain.Coach, error) {
 			return &userdomain.Coach{
-				ID:               userID,
-				Email:            "coach@example.com",
-				Name:             "Jane Coach",
-				CoachCode:        "MR-A7K2",
-				Specializations:  []string{"strength", "conditioning"},
-				ExperienceYears:  5,
-				MaxAthletes:      20,
+				ID:              userID,
+				Email:           "coach@example.com",
+				Name:            "Jane Coach",
+				CoachCode:       "MR-A7K2",
+				Specializations: []string{"strength", "conditioning"},
+				ExperienceYears: 5,
+				MaxAthletes:     20,
 			}, nil
 		},
 	}

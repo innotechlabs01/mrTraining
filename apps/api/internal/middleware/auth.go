@@ -52,20 +52,48 @@ var (
 	}))
 
 	// firebaseAuthClient verifica ID tokens de Firebase Auth (mobile).
-	firebaseAuthClient *auth.Client
-	// userResolver resuelve un firebase_uid a (userID, role) consultando la BD.
-	userResolver func(ctx context.Context, firebaseUID string) (userID, role string, err error)
+	firebaseAuthClient FirebaseVerifier
+	// userResolver resuelve una identidad Firebase verificada a (userID, role)
+	// consultando la BD; aplica just-in-time provisioning si no existe users.
+	userResolver func(ctx context.Context, identity FirebaseIdentity) (userID, role string, err error)
 )
 
-// SetFirebaseAuth inicializa el cliente de Firebase Auth para verificar ID tokens
+// FirebaseVerifier verifies Firebase Auth ID tokens. Satisfied by
+// *firebase auth.Client; abstracted for testing.
+type FirebaseVerifier interface {
+	VerifyIDToken(ctx context.Context, idToken string) (*auth.Token, error)
+}
+
+// FirebaseIdentity carries the verified claims from a Firebase ID token
+// relevant for user resolution and just-in-time provisioning.
+type FirebaseIdentity struct {
+	// FirebaseUID is the Firebase Auth UID (`sub`/`uid` claim).
+	FirebaseUID string
+	// Email is the `email` claim; empty when the provider issues none.
+	Email string
+	// Name is the `name` claim; empty when the provider issues none.
+	Name string
+	// EmailVerified mirrors the `email_verified` claim.
+	EmailVerified bool
+	// Provider is the raw Firebase `firebase.sign_in_provider`
+	// (e.g. "password", "google.com", "apple.com").
+	Provider string
+	// ProviderID is the provider-specific account identifier from
+	// `firebase.identities`; empty when not present.
+	ProviderID string
+}
+
+// SetFirebaseAuth inicializa el verificador de Firebase Auth para verificar ID tokens
 // de mobile. Llamar desde cmd/api/main.go tras inicializar la app de Firebase.
-func SetFirebaseAuth(client *auth.Client) {
+func SetFirebaseAuth(client FirebaseVerifier) {
 	firebaseAuthClient = client
 }
 
-// SetUserResolver registra una función para resolver firebase_uid a (userID, role)
-// consultando la base de datos. Llamar desde cmd/api/main.go.
-func SetUserResolver(fn func(ctx context.Context, firebaseUID string) (userID, role string, err error)) {
+// SetUserResolver registra una función para resolver una identidad Firebase
+// verificada a (userID, role) consultando la base de datos. Llamar desde
+// cmd/api/main.go. La función debe aplicar just-in-time provisioning para
+// usuarios Firebase nuevos (no devolver 401 "user not found").
+func SetUserResolver(fn func(ctx context.Context, identity FirebaseIdentity) (userID, role string, err error)) {
 	userResolver = fn
 }
 
@@ -243,8 +271,8 @@ func RequireAuth(clerkSecretKey string) fiber.Handler {
 			tokenInfo, verr := firebaseAuthClient.VerifyIDToken(jwtCtx, token)
 			cancel()
 			if verr == nil {
-				firebaseUID := tokenInfo.UID
-				userID, role, rerr := userResolver(reqCtx, firebaseUID)
+				identity := firebaseIdentityFromToken(tokenInfo)
+				userID, role, rerr := userResolver(reqCtx, identity)
 				if rerr != nil || userID == "" {
 					return fiber.NewError(fiber.StatusUnauthorized, "user not found")
 				}
@@ -342,6 +370,47 @@ func GetUserRole(c *fiber.Ctx) string {
 func GetSessionClaims(c *fiber.Ctx) *clerk.SessionClaims {
 	claims, _ := c.Locals(string(SessionClaimsKey)).(*clerk.SessionClaims)
 	return claims
+}
+
+// firebaseIdentityFromToken extracts user-resolution claims from a verified
+// Firebase ID token. Standard claims (email, name, email_verified) live in
+// token.Claims; provider data lives in token.Firebase.
+func firebaseIdentityFromToken(token *auth.Token) FirebaseIdentity {
+	identity := FirebaseIdentity{
+		FirebaseUID: token.UID,
+		Provider:    token.Firebase.SignInProvider,
+	}
+	if identity.FirebaseUID == "" {
+		identity.FirebaseUID = token.Subject
+	}
+	if email, ok := token.Claims["email"].(string); ok {
+		identity.Email = email
+	}
+	if name, ok := token.Claims["name"].(string); ok {
+		identity.Name = name
+	}
+	if verified, ok := token.Claims["email_verified"].(bool); ok {
+		identity.EmailVerified = verified
+	}
+	identity.ProviderID = firebaseProviderID(token, identity.Provider, identity.Email, identity.FirebaseUID)
+	return identity
+}
+
+// firebaseProviderID returns the provider-specific account identifier from
+// token.Firebase.Identities (e.g. identities["google.com"][0]), falling back
+// to email, then to the Firebase UID.
+func firebaseProviderID(token *auth.Token, provider, email, firebaseUID string) string {
+	if raw, ok := token.Firebase.Identities[provider]; ok {
+		if list, ok := raw.([]interface{}); ok && len(list) > 0 {
+			if id, ok := list[0].(string); ok && id != "" {
+				return id
+			}
+		}
+	}
+	if email != "" {
+		return email
+	}
+	return firebaseUID
 }
 
 func min(a, b int) int {
