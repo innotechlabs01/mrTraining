@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/innotechlabs01/mr-training-api/internal/domain/invite"
 	"github.com/innotechlabs01/mr-training-api/internal/errors"
 )
@@ -69,6 +71,30 @@ func (s *Service) GetCoachIDByAthleteID(ctx context.Context, athleteID string) (
 		return "", errors.BadRequest("athlete_id is required")
 	}
 	return s.repo.GetCoachIDByAthleteID(ctx, athleteID)
+}
+
+// CreateCoachCodeInvite stores a link-only pending invite for a coach's
+// shareable download link (`download?coachCode=`). coachCode is normalized to
+// upper case. No Clerk invitation, no email. Status 'pending', expiry applied.
+func (s *Service) CreateCoachCodeInvite(ctx context.Context, coachID, coachCode string, expiresAt string) error {
+	if strings.TrimSpace(coachID) == "" || strings.TrimSpace(coachCode) == "" {
+		return errors.BadRequest("coach_id and coach_code are required")
+	}
+	if expiresAt == "" {
+		expiresAt = time.Now().Add(7 * 24 * time.Hour).Format(time.RFC3339)
+	}
+	inv := &invite.PendingInvite{
+		ID:        uuid.NewString(),
+		CoachID:   strings.TrimSpace(coachID),
+		CoachCode: strings.ToUpper(strings.TrimSpace(coachCode)),
+		Status:    "pending",
+		ExpiresAt: expiresAt,
+		CreatedAt: time.Now().Format(time.RFC3339),
+	}
+	if err := s.repo.UpsertCoachCodeInvite(ctx, inv); err != nil {
+		return fmt.Errorf("create coach-code invite: %w", err)
+	}
+	return nil
 }
 
 // CreatePendingInvite stores a clerk-issued invitation for a coach.

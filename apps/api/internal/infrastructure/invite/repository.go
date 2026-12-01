@@ -151,6 +151,34 @@ func (r *Repository) CreatePendingInvite(ctx context.Context, inv *invite.Pendin
 	return nil
 }
 
+// UpsertCoachCodeInvite stores a link-only pending invite keyed by coach_code.
+// Re-generating the link resets status to 'pending' and refreshes expiry.
+// email is stored empty: pending_invites.email is NOT NULL but a web link has
+// no target address. No Clerk invitation is created.
+func (r *Repository) UpsertCoachCodeInvite(ctx context.Context, inv *invite.PendingInvite) error {
+	coachCode := strings.ToUpper(strings.TrimSpace(inv.CoachCode))
+	if inv.ID == "" || inv.CoachID == "" || coachCode == "" {
+		return fmt.Errorf("upsert coach-code invite: id, coach_id and coach_code are required")
+	}
+	status := inv.Status
+	if status == "" {
+		status = "pending"
+	}
+	_, err := r.exec.ExecContext(ctx,
+		`INSERT INTO pending_invites (id, coach_id, email, clerk_invitation_id, status, expires_at, created_at, coach_code)
+		 VALUES ($1, $2, '', NULL, $3, $4, NOW(), $5)
+		 ON CONFLICT (coach_code) DO UPDATE SET
+			coach_id = EXCLUDED.coach_id,
+			status = EXCLUDED.status,
+			expires_at = EXCLUDED.expires_at,
+			email = ''`,
+		inv.ID, inv.CoachID, status, inv.ExpiresAt, coachCode)
+	if err != nil {
+		return fmt.Errorf("upsert coach-code invite: %w", err)
+	}
+	return nil
+}
+
 // FindPendingInviteByCoachCode returns the pending, not-expired invite for a
 // coach code (case-insensitive). Returns (nil, nil) when no pending invite
 // matches or every match has expired. expires_at is stored as text; expiry is

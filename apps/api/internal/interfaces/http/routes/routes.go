@@ -369,6 +369,10 @@ func RegisterInviteRoutes(api fiber.Router, handler *handlers.InviteHandler) {
 	// Coach-issued invite: verify coach, check capacity, create Clerk invitation,
 	// persist pending invite record. Requires coach role.
 	api.Post("/coach/invite", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachInvite)
+
+	// Coach-issued shareable link (`download?coachCode=`): store a link-only
+	// pending invite in pending_invites.coach_code. Requires coach role.
+	api.Post("/coach/pending-invites", middleware.RequireCoach(), middleware.RequireCoachID(), handler.CoachPendingInvite)
 }
 
 // RegisterPublicInviteRoutes registers public invite routes outside the auth

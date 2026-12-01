@@ -157,6 +157,46 @@ func (h *InviteHandler) CoachInvite(c *fiber.Ctx) error {
 	})
 }
 
+// CoachPendingInvite handles POST /coach/pending-invites.
+// Authenticated coach generates a shareable download link: stores a
+// link-only pending invite in pending_invites.coach_code (status 'pending',
+// expiring) keyed by the coach's own coach_code. No Clerk invitation, no email.
+// Idempotent: re-generating resets status and refreshes expiry.
+func (h *InviteHandler) CoachPendingInvite(c *fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return appresponse.Error(c, fiber.StatusUnauthorized, "user not authenticated")
+	}
+
+	coachID := middleware.GetCoachID(c)
+	if coachID == "" {
+		coachID = userID
+	}
+
+	coach, err := h.userService.GetCoachByID(middleware.RequestContext(c), coachID)
+	if err != nil {
+		return appresponse.Error(c, fiber.StatusNotFound, "coach not found")
+	}
+
+	coachCode := strings.ToUpper(strings.TrimSpace(coach.CoachCode))
+	if coachCode == "" {
+		return appresponse.Error(c, fiber.StatusBadRequest, "coach has no coach_code")
+	}
+
+	// Link-only pending invites expire after 7 days.
+	expiresAt := time.Now().Add(7 * 24 * time.Hour).Format(time.RFC3339)
+	if err := h.service.CreateCoachCodeInvite(middleware.RequestContext(c), coachID, coachCode, expiresAt); err != nil {
+		return appresponse.Error(c, fiber.StatusInternalServerError, "failed to save invite")
+	}
+
+	return appresponse.Success(c, fiber.Map{
+		"success":   true,
+		"coachCode": coachCode,
+		"status":    "pending",
+		"expiresAt": expiresAt,
+	})
+}
+
 // WithClerkClient injects the shared Clerk API client.
 func (h *InviteHandler) WithClerkClient(client *userinfra.ClerkClient) *InviteHandler {
 	h.clerkClient = client

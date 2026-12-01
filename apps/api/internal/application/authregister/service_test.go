@@ -131,6 +131,9 @@ func (f *fakeInvites) GetCoachIDByAthleteID(context.Context, string) (string, er
 func (f *fakeInvites) CreatePendingInvite(context.Context, *domaininvite.PendingInvite) error {
 	return nil
 }
+func (f *fakeInvites) UpsertCoachCodeInvite(context.Context, *domaininvite.PendingInvite) error {
+	return nil
+}
 
 func activeCoach(id string) *domainuser.Coach { return &domainuser.Coach{ID: id, IsActive: true} }
 
