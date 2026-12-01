@@ -197,6 +197,11 @@ sync_qa_to_gcp_secret_manager() {
     upsert_gsm_if_changed "REDIS_URL_QA"                     "$(read_env_key "$ENV_API_QA" REDIS_URL)"
     upsert_gsm_if_changed "PLATFORM_SUPER_ADMIN_CLERK_ID_QA" "$(read_env_key "$ENV_API_QA" PLATFORM_SUPER_ADMIN_CLERK_ID)"
     upsert_gsm_if_changed "CORS_ORIGINS_QA"                  "$(read_env_key "$ENV_API_QA" CORS_ORIGINS)"
+    # Firebase QA (auth mobile + FCM) — sin hardcode; se omite si la clave no existe en .env.qa
+    upsert_gsm_if_changed "FIREBASE_PROJECT_ID_QA"      "$(read_env_key "$ENV_API_QA" FIREBASE_PROJECT_ID)"
+    upsert_gsm_if_changed "FIREBASE_CLIENT_EMAIL_QA"    "$(read_env_key "$ENV_API_QA" FIREBASE_CLIENT_EMAIL)"
+    upsert_gsm_if_changed "FIREBASE_PRIVATE_KEY_QA"     "$(read_env_key "$ENV_API_QA" FIREBASE_PRIVATE_KEY)"
+    upsert_gsm_if_changed "FIREBASE_SERVICE_ACCOUNT_QA" "$(read_env_key "$ENV_API_QA" FIREBASE_SERVICE_ACCOUNT)"
   fi
 
   # 2. Mobile QA secrets (apps/mobile/.env.qa)
