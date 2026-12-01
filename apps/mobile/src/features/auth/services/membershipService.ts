@@ -3,7 +3,7 @@
  *
  * Servicios para consultar y gestionar la membresía del athlete.
  * Todos los endpoints consumen el Go API (/api/v1/*) como única fuente de verdad.
- * El athleteId se resuelve desde el token de Clerk (auth interceptor), no se pasa en la URL.
+ * El athleteId se resuelve desde el token de Firebase (auth interceptor), no se pasa en la URL.
  */
 
 import { apiClient } from '../../../infrastructure/api/client';

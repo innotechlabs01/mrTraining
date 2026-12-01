@@ -8,7 +8,7 @@ import {
 /**
  * Pending onboarding payload buffer.
  *
- * When Clerk requires email verification ("Verify at sign-up" enabled), a sign-up
+ * When Firebase requires email verification ("Verify at sign-up" enabled), a sign-up
  * does not become `complete` immediately, so the collected 7-step onboarding data
  * would be lost. We persist it here and flush it once the user has verified and
  * the sign-up completes.

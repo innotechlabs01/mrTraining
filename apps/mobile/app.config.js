@@ -92,8 +92,6 @@ module.exports = ({ config }) => {
     plugins,
     extra: {
       ...config.extra,
-      clerkPublishableKey:
-        process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || config.extra?.clerkPublishableKey,
       apiBaseUrl: process.env.EXPO_PUBLIC_GO_API_URL || config.extra?.apiBaseUrl,
       goApiUrl: process.env.EXPO_PUBLIC_GO_API_URL || config.extra?.goApiUrl,
       webAppUrl:

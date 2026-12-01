@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GO_API_URL, smartClient as apiClient } from '../../../../infrastructure/api/client';
-import { getClerkToken } from '../../../../infrastructure/auth/clerk';
+import { getAuthToken } from '../../../../infrastructure/auth/firebaseAuth';
 import { colors, layout, spacing, radius, typography } from '../../../../shared/theme/tokens';
 import { ScreenHeader } from '../../../../shared/components/ui/ScreenHeader';
 import { TrophyIcon } from '../../../../shared/components/icons';
@@ -92,7 +92,7 @@ export function LeaderboardScreen() {
     const base = GO_API_URL;
     const wsBase = base.replace(/^http/, 'ws');
 
-    getClerkToken().then((token) => {
+    getAuthToken().then((token) => {
       if (closed || !token) return;
       ws = new WebSocket(`${wsBase}/challenges/${challengeId}/leaderboard/ws?token=${encodeURIComponent(token)}`);
 

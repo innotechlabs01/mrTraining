@@ -39,7 +39,7 @@ export function SignInScreen() {
   const reset = usePasswordReset();
   const canGoBack = navigation.canGoBack();
 
-  // Session already active (e.g. Clerk hydrated late, or reset flow completed):
+  // Session already active (e.g. Firebase hydrated late, or reset flow completed):
   // never keep a signed-in athlete on the login screen.
   useEffect(() => {
     if (authLoaded && isSignedIn) {

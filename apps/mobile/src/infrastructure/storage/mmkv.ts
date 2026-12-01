@@ -10,7 +10,7 @@
  * module cannot be loaded, so Node-based tests never crash.
  */
 import type { MMKV } from 'react-native-mmkv';
-import { getClerkInstance } from '../auth/clerk';
+import { getAuth } from '@react-native-firebase/auth';
 
 // Back-compat: `secureStorage` used to live here before the real MMKV split.
 // Keep the export from this path so existing consumers (e.g. health sync
@@ -79,10 +79,10 @@ export function mmkvRemove(key: string): void {
 const ANON_SEGMENT = 'anon';
 
 function currentUserId(): string | null {
-  return getClerkInstance()?.user?.id ?? null;
+  return getAuth().currentUser?.uid ?? null;
 }
 
-/** Suffix a cache key with the current Clerk user, or 'anon' pre-auth. */
+/** Suffix a cache key with the current Firebase user, or 'anon' pre-auth. */
 export function userScopedKey(base: string): string {
   return `${base}:${currentUserId() ?? ANON_SEGMENT}`;
 }

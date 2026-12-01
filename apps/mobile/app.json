@@ -219,7 +219,6 @@
       "favicon": "./assets/favicon.png"
     },
     "extra": {
-      "clerkPublishableKey": "pk_test_dXByaWdodC1tYXJ0ZW4tNjQuY2xlcmsuYWNjb3VudHMuZGV2JA",
       "apiBaseUrl": "https://mr-training-backend-fybayujyeq-uc.a.run.app",
       "goApiUrl": "https://mr-training-backend-fybayujyeq-uc.a.run.app",
       "eas": {

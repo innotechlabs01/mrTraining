@@ -66,7 +66,7 @@ describe('Android build config', () => {
     expect(qaEnv.ANDROID_PACKAGE).toBe('com.innotechlabssas.mrtraining.qa');
     expect(qaEnv.IOS_BUNDLE_IDENTIFIER).toBe('com.innotechlabssas.mrtraining.qa');
     expect(qaEnv.EXPO_PUBLIC_GO_API_URL).toBe(
-      'https://mr-training-backend-fybayujyeq-uc.a.run.app',
+      'https://mr-training-api-qa-380405351430.us-central1.run.app',
     );
   });
 

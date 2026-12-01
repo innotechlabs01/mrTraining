@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Animated, Image, useWindowDimensions } from 're
 import { brandIcon } from '../../../../shared/theme/brandAssets';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../../navigation/Navigation';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@infrastructure/auth/firebaseAuthHooks';
 import { colors, fontFamilies, shadows, typography } from '../../../../shared/theme/tokens';
 import { texts } from '../../../../shared/i18n/texts';
 
@@ -76,7 +76,7 @@ export function SplashScreen({ navigation }: Props) {
   }, [pulseAnim, dot1, dot2, dot3]);
 
   // Route only when BOTH conditions hold:
-  // 1. Clerk finished hydrating the session (authLoaded) — no race with stored
+  // 1. Firebase finished hydrating the session (authLoaded) — no race with stored
   //    sessions being restored after the timer fires.
   // 2. The brand moment elapsed (MIN_SPLASH_MS).
   useEffect(() => {

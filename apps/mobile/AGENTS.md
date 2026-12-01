@@ -5,7 +5,7 @@ Owner de la app React Native (Expo 54, RN 0.81, TS strict). Cliente del Go API.
 ## Scope
 - Solo `apps/mobile/`. No cambiar contratos API sin coordinar con Web/API.
 - Stack: Expo + React Navigation 7 (tabs + native-stack), TanStack Query 5,
-  Zustand 5, Reanimated 3, FlashList, MMKV, Clerk Expo.
+  Zustand 5, Reanimated 3, FlashList, MMKV, Firebase Auth.
 - Mobile es athlete-only (decisión de producto 2026-10): no construir CoachTabs.
   El coach vive en web (`apps/web`).
 

@@ -11,7 +11,7 @@ import {
 import { getCachedCoachCode, cacheCoachCode } from '../coachCodeCache';
 import { registerFirebaseUserWithCoachCode } from '../../../services/registerWithCode';
 import { texts } from '../../../../../shared/i18n/texts';
-import { resolveAuthError } from './clerkErrors';
+import { resolveAuthError } from './authErrors';
 
 const t = texts.screens.signIn;
 
@@ -35,7 +35,7 @@ type UseSignInFormOptions = {
  *
  * Concerns kept OUT of this hook (single responsibility):
  * - Password reset flow → usePasswordReset()
- * - Error copy/mapping → clerkErrors.resolveAuthError()
+ * - Error copy/mapping → authErrors.resolveAuthError()
  * - Session routing on auth success → SignInScreen redirect effect
  */
 export function useSignInForm({

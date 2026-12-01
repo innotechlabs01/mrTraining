@@ -5,7 +5,7 @@
  * Cleans up metadata after successful sync.
  *
  * IMPORTANT: All communication goes through the Go API (apps/api) via
- * smartClient, which attaches the Clerk JWT Authorization header.
+ * smartClient, which attaches the Firebase ID token Authorization header.
  * smartClient baseURL is `${GO_API_URL}/api/v1`, so paths are relative
  * to /api/v1. Never fetch the Next.js API from mobile.
  */

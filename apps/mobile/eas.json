@@ -21,7 +21,7 @@
         "ANDROID_PACKAGE": "com.innotechlabssas.mrtraining.qa",
         "IOS_BUNDLE_IDENTIFIER": "com.innotechlabssas.mrtraining.qa",
         "EXPO_PUBLIC_GO_API_URL": "https://mr-training-api-qa-380405351430.us-central1.run.app",
-        "EXPO_PUBLIC_WEB_URL": "https://mr-training-git-qa-innotechlabs-projects.vercel.app"
+        "EXPO_PUBLIC_WEB_URL": "https://localplug.citocafecito.work/"
       },
       "channel": "qa"
     },
