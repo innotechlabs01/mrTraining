@@ -6,7 +6,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@clerk/clerk-expo';
+import { useFirebaseUser } from '../../../../infrastructure/auth/FirebaseAuthProvider';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -17,6 +17,7 @@ import { SignInHero } from './signin/SignInHero';
 import { SignInFormSection } from './signin/SignInFormSection';
 import { SignInActions } from './signin/SignInActions';
 import { ResetPasswordSection } from './signin/ResetPasswordSection';
+import { SocialAuthButtons } from './signin/SocialAuthButtons';
 import { useSignInForm } from './signin/useSignInForm';
 import { usePasswordReset } from './signin/usePasswordReset';
 
@@ -26,11 +27,14 @@ type AuthRouteProp = RouteProp<RootStackParamList, 'Auth'>;
 export function SignInScreen() {
   const navigation = useNavigation<AuthNavigationProp>();
   const route = useRoute<AuthRouteProp>();
-  const { isSignedIn, isLoaded: authLoaded } = useAuth();
+  const { user, loaded: authLoaded } = useFirebaseUser();
+  const isSignedIn = !!user;
   const form = useSignInForm({
     initialCode: route.params?.code,
     initialMode: route.params?.mode,
     getOnboardingData: () => route.params?.onboardingData,
+    // Coach linked via register-with-code → straight to AthleteTabs, no re-ask.
+    onCoachLinked: () => navigation.replace('AthleteTabs'),
   });
   const reset = usePasswordReset();
   const canGoBack = navigation.canGoBack();
@@ -90,6 +94,7 @@ export function SignInScreen() {
                 onCoachCodeChange={form.setCoachCode}
                 onForgotPassword={reset.sendCode}
               />
+              <SocialAuthButtons />
               <SignInActions
                 mode={form.mode}
                 loading={form.loading}
