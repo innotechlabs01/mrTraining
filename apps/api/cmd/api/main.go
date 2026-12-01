@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,6 +15,9 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
+
+	firebase "firebase.google.com/go/v4"
+	"google.golang.org/api/option"
 
 	runningapp "github.com/innotechlabs01/mr-training-api/internal/application/running"
 	athleteConsumer "github.com/innotechlabs01/mr-training-api/internal/athlete"
@@ -116,6 +120,47 @@ func main() {
 	} else {
 		log.Warn("no database URL configured, running without database")
 	}
+
+	// Initialize Firebase Auth (mobile) if service account credentials are configured.
+	var firebaseEnabled bool
+	if cfg.FirebaseProjectID != "" && cfg.FirebaseClientEmail != "" && cfg.FirebasePrivateKey != "" {
+		fctx := context.Background()
+		creds := map[string]interface{}{
+			"type":         "service_account",
+			"project_id":   cfg.FirebaseProjectID,
+			"private_key":  cfg.FirebasePrivateKey,
+			"client_email": cfg.FirebaseClientEmail,
+		}
+		credJSON, jerr := json.Marshal(creds)
+		if jerr != nil {
+			log.Error("failed to marshal firebase credentials", zap.Error(jerr))
+		} else {
+			app, ferr := firebase.NewApp(fctx, &firebase.Config{ProjectID: cfg.FirebaseProjectID}, option.WithCredentialsJSON(credJSON))
+			if ferr != nil {
+				log.Error("failed to initialize firebase app", zap.Error(ferr))
+			} else {
+				authClient, acerr := app.Auth(fctx)
+				if acerr != nil {
+					log.Error("failed to initialize firebase auth client", zap.Error(acerr))
+				} else {
+					middleware.SetFirebaseAuth(authClient)
+					middleware.SetUserResolver(func(ctx context.Context, firebaseUID string) (string, string, error) {
+						var userID, role string
+						err := stdlibDB.QueryRowContext(ctx, "SELECT id, role FROM users WHERE firebase_uid = $1", firebaseUID).Scan(&userID, &role)
+						if err != nil {
+							if err == sql.ErrNoRows {
+								return "", "", nil // user will register via /auth/register-with-code
+							}
+							return "", "", err
+						}
+						return userID, role, nil
+					})
+					firebaseEnabled = true
+					log.Info("firebase auth initialized")
+				}
+			}
+		}
+	}
 	metrics.RegisterDefaultCollectors()
 
 	// Initialize Redis (cache + distributed rate limit + shared role cache, fail-open).
@@ -193,9 +238,9 @@ func main() {
 	pub.Get("/landing", middleware.Cache(time.Hour, "landing"), httphandlers.HandlerGetLanding(stdlibDB))
 	pub.Post("/landing/contact", httphandlers.HandlerInsertLandingContact(stdlibDB))
 
-	// Protected API group (Clerk auth).
+	// Protected API group (Clerk or Firebase auth).
 	var wiring RouteWiringResult
-	if cfg.ClerkSecretKey != "" {
+	if cfg.ClerkSecretKey != "" || firebaseEnabled {
 		api := server.App.Group("/api/v1")
 		api.Use(middleware.RequireAuth(cfg.ClerkSecretKey))
 		wiring = registerProtectedRoutesWithDeps(ctx, server.App, api, pub, cfg, db, log, RouteRuntimeDeps{

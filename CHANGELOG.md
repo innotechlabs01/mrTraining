@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - [db] Migración `440_firebase_auth_user_identities.sql`: agrega columna `firebase_uid` en `users`, tabla `user_identities` para vincular proveedores Firebase (email/google/apple), y columna `coach_code` en `pending_invites` (sincronizada en Local + Supabase QA) — @frg (PR pending)
+- [be] Middleware de auth (`internal/middleware/auth.go`) soporta Firebase ID Token (mobile) con fallback a Clerk JWT (web). Resuelve `firebase_uid` → `users.id` con just-in-time provisioning. `cmd/api/main.go` inicializa Firebase Admin SDK desde `FIREBASE_*` env vars — @frg (PR pending)
 
 ## [0.0.4] - 29-11-2026
 

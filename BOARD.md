@@ -1,8 +1,6 @@
 # Team Board — MR Training
 
 ## TODO
-- [ ] T-001.1: dev-database — migración SQL firebase_uid + user_identities + coach_code
-- [ ] T-001.2: dev-backend — middleware Firebase JWT + register-with-code endpoint
 - [ ] T-001.3: dev-react-native — Firebase Auth SDK + sign-in/register + coach code
 - [ ] T-001.4: dev-front — web link coachCode + panel atletas vinculados
 - [ ] T-001.5: ux-ui-designer — pantallas registro/login
@@ -12,6 +10,8 @@
 
 ## In Progress
 - [x] T-001: Migrar auth mobile de Clerk a Firebase (architect done)
+- [x] T-001.1: dev-database — migración SQL firebase_uid + user_identities + coach_code (committed 150a863)
+- [x] T-001.2: dev-backend — middleware Firebase JWT + register-with-code endpoint (committing)
 
 ## Review
 - [ ] T-001: QA <pending> | code-reviewer <pending> | security-hacker <pending>

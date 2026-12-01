@@ -12,6 +12,7 @@ import (
 	"github.com/clerk/clerk-sdk-go/v2/jwt"
 	"github.com/clerk/clerk-sdk-go/v2/user"
 	"github.com/gofiber/fiber/v2"
+	"firebase.google.com/go/v4/auth"
 	"go.uber.org/zap"
 
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/cache"
@@ -49,7 +50,24 @@ var (
 		FailureThreshold: 5,
 		ResetTimeout:     20 * time.Second,
 	}))
+
+	// firebaseAuthClient verifica ID tokens de Firebase Auth (mobile).
+	firebaseAuthClient *auth.Client
+	// userResolver resuelve un firebase_uid a (userID, role) consultando la BD.
+	userResolver func(ctx context.Context, firebaseUID string) (userID, role string, err error)
 )
+
+// SetFirebaseAuth inicializa el cliente de Firebase Auth para verificar ID tokens
+// de mobile. Llamar desde cmd/api/main.go tras inicializar la app de Firebase.
+func SetFirebaseAuth(client *auth.Client) {
+	firebaseAuthClient = client
+}
+
+// SetUserResolver registra una función para resolver firebase_uid a (userID, role)
+// consultando la base de datos. Llamar desde cmd/api/main.go.
+func SetUserResolver(fn func(ctx context.Context, firebaseUID string) (userID, role string, err error)) {
+	userResolver = fn
+}
 
 // SetRoleCache attaches a distributed cache (e.g. Redis) for role lookups.
 func SetRoleCache(c cache.Cache) {
@@ -180,27 +198,28 @@ func fetchUserRole(ctx context.Context, userID string) string {
 	return "athlete"
 }
 
-// RequireAuth returns Fiber middleware that validates Clerk JWT tokens.
-// It extracts the Bearer token from the Authorization header, verifies it
-// using Clerk's JWKS-based verification, and stores user claims in the Fiber context.
+// RequireAuth returns Fiber middleware that validates authentication tokens.
+// It tries Firebase Auth first (mobile clients), then falls back to Clerk JWT
+// (web clients). It extracts the Bearer token from the Authorization header,
+// verifies it, and stores user claims in the Fiber context.
 //
 // The middleware sets the following context values via c.Locals():
-//   - user_id: The Clerk user ID (sub claim)
-//   - user_role: The user's role from organization claims or custom metadata (defaults to "athlete")
-//   - session_claims: The full *clerk.SessionClaims object
+//   - user_id: The authenticated user's ID (internal users.id)
+//   - user_role: The user's role (defaults to "athlete")
+//   - session_claims: The full *clerk.SessionClaims object (nil for Firebase users)
 //
-// Note: Email is not available in JWT claims. Use the Clerk Backend API
-// (user.Get) to fetch email when needed.
+// Note: Email is not available in JWT claims. Use the Clerk Backend API or
+// Firebase Admin SDK to fetch email when needed.
 func RequireAuth(clerkSecretKey string) fiber.Handler {
-	// Set the Clerk key globally for JWT verification.
-	// This is safe to call multiple times; only the first call takes effect.
-	clerk.SetKey(clerkSecretKey)
+	// Set the Clerk key globally for JWT verification (used as fallback for web).
+	if clerkSecretKey != "" {
+		clerk.SetKey(clerkSecretKey)
+	}
 
 	return func(c *fiber.Ctx) error {
 		// Extract Bearer token from Authorization header, falling back to ?token=
-		// query parameter or Clerk's __session cookie (required for EventSource/SSE
-		// endpoints such as GET /api/v1/coach/earnings-live where browsers cannot
-		// attach custom Authorization headers).
+		// query parameter. (Firebase ID tokens are sent via Authorization header;
+		// Clerk __session cookie is not supported for Firebase.)
 		var token string
 		authHeader := c.Get("Authorization")
 		if authHeader != "" {
@@ -212,15 +231,38 @@ func RequireAuth(clerkSecretKey string) fiber.Handler {
 		} else {
 			token = c.Query("token")
 			if token == "" {
-				token = c.Cookies("__session")
-			}
-			if token == "" {
 				return fiber.NewError(fiber.StatusUnauthorized, "missing authorization header")
 			}
 		}
 
-		// Verify the JWT using Clerk's JWKS-based verification
 		reqCtx := RequestContext(c)
+
+		// Try Firebase Auth first (mobile clients with email/password, Google, Apple).
+		if firebaseAuthClient != nil && userResolver != nil {
+			jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
+			tokenInfo, verr := firebaseAuthClient.VerifyIDToken(jwtCtx, token)
+			cancel()
+			if verr == nil {
+				firebaseUID := tokenInfo.UID
+				userID, role, rerr := userResolver(reqCtx, firebaseUID)
+				if rerr != nil || userID == "" {
+					return fiber.NewError(fiber.StatusUnauthorized, "user not found")
+				}
+				c.Locals(string(UserIDKey), userID)
+				c.Locals(string(AthleteIDKey), userID)
+				c.Locals(string(UserRoleKey), role)
+				// session_claims not populated for Firebase; leave nil.
+				return c.Next()
+			}
+			// Firebase verification failed — fall through to Clerk below.
+		}
+
+		// Fall back to Clerk JWT verification (web clients).
+		if clerkSecretKey == "" {
+			return fiber.NewError(fiber.StatusUnauthorized, "no auth provider configured")
+		}
+
+		// Verify the JWT using Clerk's JWKS-based verification
 		jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
 		claims, err := jwt.Verify(jwtCtx, &jwt.VerifyParams{
 			Token: token,
