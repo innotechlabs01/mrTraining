@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- [db] Migration `441_user_identities_rls.sql`: enables Row Level Security on `user_identities`, grants `SELECT, INSERT, UPDATE, DELETE` to `mr_training_app`, adds per-user RLS policy (own row via `app.current_user_id`, app role for provisioning, admin/system roles) — @frg (PR pending)
+
 ## [0.0.5] - 30-11-2026
 
 ### Added
