@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
+	"firebase.google.com/go/v4/auth"
 	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/clerk/clerk-sdk-go/v2/jwt"
 	"github.com/clerk/clerk-sdk-go/v2/user"
 	"github.com/gofiber/fiber/v2"
-	"firebase.google.com/go/v4/auth"
 	"go.uber.org/zap"
 
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/cache"
@@ -245,102 +245,129 @@ func RequireAuth(clerkSecretKey string) fiber.Handler {
 	}
 
 	return func(c *fiber.Ctx) error {
-		// Extract Bearer token from Authorization header, falling back to ?token=
-		// query parameter. (Firebase ID tokens are sent via Authorization header;
-		// Clerk __session cookie is not supported for Firebase.)
-		var token string
-		authHeader := c.Get("Authorization")
-		if authHeader != "" {
-			token = strings.TrimPrefix(authHeader, "Bearer ")
-			if token == authHeader {
-				// No "Bearer " prefix found — format is invalid
-				return fiber.NewError(fiber.StatusUnauthorized, "invalid authorization format, expected 'Bearer <token>'")
-			}
-		} else {
-			token = c.Query("token")
-			if token == "" {
-				return fiber.NewError(fiber.StatusUnauthorized, "missing authorization header")
-			}
+		if err := Authenticate(c, clerkSecretKey); err != nil {
+			return err
 		}
-
-		reqCtx := RequestContext(c)
-
-		// Try Firebase Auth first (mobile clients with email/password, Google, Apple).
-		if firebaseAuthClient != nil && userResolver != nil {
-			jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
-			tokenInfo, verr := firebaseAuthClient.VerifyIDToken(jwtCtx, token)
-			cancel()
-			if verr == nil {
-				identity := firebaseIdentityFromToken(tokenInfo)
-				userID, role, rerr := userResolver(reqCtx, identity)
-				if rerr != nil || userID == "" {
-					return fiber.NewError(fiber.StatusUnauthorized, "user not found")
-				}
-				c.Locals(string(UserIDKey), userID)
-				c.Locals(string(AthleteIDKey), userID)
-				c.Locals(string(UserRoleKey), role)
-				// session_claims not populated for Firebase; leave nil.
-				return c.Next()
-			}
-			// Firebase verification failed — fall through to Clerk below.
-		}
-
-		// Fall back to Clerk JWT verification (web clients).
-		if clerkSecretKey == "" {
-			return fiber.NewError(fiber.StatusUnauthorized, "no auth provider configured")
-		}
-
-		// Verify the JWT using Clerk's JWKS-based verification
-		jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
-		claims, err := jwt.Verify(jwtCtx, &jwt.VerifyParams{
-			Token: token,
-		})
-		cancel()
-		if err != nil {
-			log := logger.L()
-			log.Error("JWT verification failed", zap.Error(err), zap.String("token_preview", token[:min(20, len(token))]+"..."))
-			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired token")
-		}
-
-		// Extract user ID from the subject claim
-		userID := claims.Subject
-		if userID == "" {
-			return fiber.NewError(fiber.StatusUnauthorized, "token missing subject claim")
-		}
-
-		// Extract role: prefer organization role, fall back to custom claims, then Clerk API
-		role := "athlete" // default role
-		if claims.ActiveOrganizationRole != "" {
-			// Clerk org roles are prefixed with "org:", strip it for app use
-			role = strings.TrimPrefix(claims.ActiveOrganizationRole, "org:")
-		} else if claims.Custom != nil {
-			// Check custom claims for a role (set via Clerk public metadata in JWT)
-			if customMap, ok := claims.Custom.(map[string]interface{}); ok {
-				if metadata, ok := customMap["publicMetadata"].(map[string]interface{}); ok {
-					if r, ok := metadata["role"].(string); ok && r != "" {
-						role = r
-					}
-				}
-			}
-		}
-
-		// If role is still default, try cache then Clerk API
-		if role == "athlete" {
-			if cached, ok := getCachedRole(reqCtx, userID); ok {
-				role = cached
-			} else {
-				role = fetchUserRole(reqCtx, userID)
-			}
-		}
-
-		// Store values in Fiber context for downstream handlers
-		c.Locals(string(UserIDKey), userID)
-		c.Locals(string(AthleteIDKey), userID)
-		c.Locals(string(UserRoleKey), role)
-		c.Locals(string(SessionClaimsKey), claims)
-
 		return c.Next()
 	}
+}
+
+// OptionalAuth attempts authentication when a token is present but never
+// rejects the request: handlers downstream see populated context values when
+// the token verifies, and an unauthenticated request otherwise. Used by public
+// endpoints that have an extra capability for authenticated callers.
+func OptionalAuth(clerkSecretKey string) fiber.Handler {
+	if clerkSecretKey != "" {
+		clerk.SetKey(clerkSecretKey)
+	}
+
+	return func(c *fiber.Ctx) error {
+		if c.Get("Authorization") != "" || c.Query("token") != "" {
+			_ = Authenticate(c, clerkSecretKey) // best-effort; never rejects
+		}
+		return c.Next()
+	}
+}
+
+// Authenticate verifies the request token (Firebase first, then Clerk JWT) and
+// populates the Fiber context (user_id, user_role, session_claims, ...). It
+// does NOT advance the handler chain. Returns an error when unauthenticated.
+func Authenticate(c *fiber.Ctx, clerkSecretKey string) error {
+	// Extract Bearer token from Authorization header, falling back to ?token=
+	// query parameter. (Firebase ID tokens are sent via Authorization header;
+	// Clerk __session cookie is not supported for Firebase.)
+	var token string
+	authHeader := c.Get("Authorization")
+	if authHeader != "" {
+		token = strings.TrimPrefix(authHeader, "Bearer ")
+		if token == authHeader {
+			// No "Bearer " prefix found — format is invalid
+			return fiber.NewError(fiber.StatusUnauthorized, "invalid authorization format, expected 'Bearer <token>'")
+		}
+	} else {
+		token = c.Query("token")
+		if token == "" {
+			return fiber.NewError(fiber.StatusUnauthorized, "missing authorization header")
+		}
+	}
+
+	reqCtx := RequestContext(c)
+
+	// Try Firebase Auth first (mobile clients with email/password, Google, Apple).
+	if firebaseAuthClient != nil && userResolver != nil {
+		jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
+		tokenInfo, verr := firebaseAuthClient.VerifyIDToken(jwtCtx, token)
+		cancel()
+		if verr == nil {
+			identity := firebaseIdentityFromToken(tokenInfo)
+			userID, role, rerr := userResolver(reqCtx, identity)
+			if rerr != nil || userID == "" {
+				return fiber.NewError(fiber.StatusUnauthorized, "user not found")
+			}
+			c.Locals(string(UserIDKey), userID)
+			c.Locals(string(AthleteIDKey), userID)
+			c.Locals(string(UserRoleKey), role)
+			// session_claims not populated for Firebase; leave nil.
+			return nil
+		}
+		// Firebase verification failed — fall through to Clerk below.
+	}
+
+	// Fall back to Clerk JWT verification (web clients).
+	if clerkSecretKey == "" {
+		return fiber.NewError(fiber.StatusUnauthorized, "no auth provider configured")
+	}
+
+	// Verify the JWT using Clerk's JWKS-based verification
+	jwtCtx, cancel := context.WithTimeout(reqCtx, 3*time.Second)
+	claims, err := jwt.Verify(jwtCtx, &jwt.VerifyParams{
+		Token: token,
+	})
+	cancel()
+	if err != nil {
+		log := logger.L()
+		log.Error("JWT verification failed", zap.Error(err), zap.String("token_preview", token[:min(20, len(token))]+"..."))
+		return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired token")
+	}
+
+	// Extract user ID from the subject claim
+	userID := claims.Subject
+	if userID == "" {
+		return fiber.NewError(fiber.StatusUnauthorized, "token missing subject claim")
+	}
+
+	// Extract role: prefer organization role, fall back to custom claims, then Clerk API
+	role := "athlete" // default role
+	if claims.ActiveOrganizationRole != "" {
+		// Clerk org roles are prefixed with "org:", strip it for app use
+		role = strings.TrimPrefix(claims.ActiveOrganizationRole, "org:")
+	} else if claims.Custom != nil {
+		// Check custom claims for a role (set via Clerk public metadata in JWT)
+		if customMap, ok := claims.Custom.(map[string]interface{}); ok {
+			if metadata, ok := customMap["publicMetadata"].(map[string]interface{}); ok {
+				if r, ok := metadata["role"].(string); ok && r != "" {
+					role = r
+				}
+			}
+		}
+	}
+
+	// If role is still default, try cache then Clerk API
+	if role == "athlete" {
+		if cached, ok := getCachedRole(reqCtx, userID); ok {
+			role = cached
+		} else {
+			role = fetchUserRole(reqCtx, userID)
+		}
+	}
+
+	// Store values in Fiber context for downstream handlers
+	c.Locals(string(UserIDKey), userID)
+	c.Locals(string(AthleteIDKey), userID)
+	c.Locals(string(UserRoleKey), role)
+	c.Locals(string(SessionClaimsKey), claims)
+
+	return nil
 }
 
 // GetUserID extracts the authenticated user's ID from Fiber context.

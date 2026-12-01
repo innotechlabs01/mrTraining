@@ -19,11 +19,13 @@ type AcceptResult struct {
 
 // PendingInvite represents a coach-issued invitation sent via Clerk.
 type PendingInvite struct {
-	ID               string `json:"id"`
-	CoachID          string `json:"coach_id"`
-	Email            string `json:"email"`
+	ID                string `json:"id"`
+	CoachID           string `json:"coach_id"`
+	Email             string `json:"email"`
 	ClerkInvitationID string `json:"clerk_invitation_id"`
-	Status           string `json:"status"`
-	ExpiresAt        string `json:"expires_at"`
-	CreatedAt        string `json:"created_at"`
+	Status            string `json:"status"`
+	ExpiresAt         string `json:"expires_at"`
+	CreatedAt         string `json:"created_at"`
+	// CoachCode is the code an athlete uses to link to the coach (T-001.12).
+	CoachCode string `json:"coach_code,omitempty"`
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/innotechlabs01/mr-training-api/internal/domain/invite"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
@@ -12,7 +14,7 @@ import (
 
 // Repository implements invite.Repository using database/sql with Turso.
 type Repository struct {
-	db  *sql.DB
+	db   *sql.DB
 	exec database.Executor
 }
 
@@ -32,7 +34,7 @@ func (r *Repository) SetExecutor(exec database.Executor) {
 // pool but using the given executor for all queries.
 func (r *Repository) WithExecutor(exec database.Executor) invite.Repository {
 	return &Repository{
-		db:  r.db,
+		db:   r.db,
 		exec: exec,
 	}
 }
@@ -145,6 +147,121 @@ func (r *Repository) CreatePendingInvite(ctx context.Context, inv *invite.Pendin
 		inv.ID, inv.CoachID, inv.Email, inv.ClerkInvitationID, inv.Status, inv.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("create pending invite: %w", err)
+	}
+	return nil
+}
+
+// FindPendingInviteByCoachCode returns the pending, not-expired invite for a
+// coach code (case-insensitive). Returns (nil, nil) when no pending invite
+// matches or every match has expired. expires_at is stored as text; expiry is
+// evaluated in Go so a malformed timestamp is treated as expired rather than
+// failing the query.
+func (r *Repository) FindPendingInviteByCoachCode(ctx context.Context, coachCode string) (*invite.PendingInvite, error) {
+	normalized := strings.ToUpper(strings.TrimSpace(coachCode))
+	if normalized == "" {
+		return nil, nil
+	}
+
+	rows, err := r.exec.QueryContext(ctx,
+		`SELECT id, coach_id, email, COALESCE(clerk_invitation_id, ''), status, created_at, expires_at, COALESCE(coach_code, '')
+		 FROM pending_invites
+		 WHERE UPPER(coach_code) = $1 AND status = 'pending'`, normalized)
+	if err != nil {
+		return nil, fmt.Errorf("find pending invite by coach code: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	now := time.Now()
+	for rows.Next() {
+		var inv invite.PendingInvite
+		var createdAt time.Time
+		var expiresAt string
+		if err := rows.Scan(&inv.ID, &inv.CoachID, &inv.Email, &inv.ClerkInvitationID, &inv.Status, &createdAt, &expiresAt, &inv.CoachCode); err != nil {
+			return nil, fmt.Errorf("find pending invite by coach code: scan: %w", err)
+		}
+		if !inviteNotExpired(expiresAt, now) {
+			continue
+		}
+		inv.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+		inv.ExpiresAt = expiresAt
+		return &inv, nil
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("find pending invite by coach code: %w", err)
+	}
+	return nil, nil
+}
+
+// inviteNotExpired reports whether expiresAt is a parseable timestamp in the
+// future. Unparseable or empty timestamps are treated as expired.
+func inviteNotExpired(expiresAt string, now time.Time) bool {
+	s := strings.TrimSpace(expiresAt)
+	if s == "" {
+		return false
+	}
+	layouts := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05.999999999 -0700 MST",
+		"2006-01-02 15:04:05.999999999Z07:00",
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+	}
+	for _, layout := range layouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.After(now)
+		}
+	}
+	// Unix epoch milliseconds (Clerk invitation expiry format).
+	if ms, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return time.UnixMilli(ms).After(now)
+	}
+	return false
+}
+
+// LinkAthleteToCoach atomically links athleteID to coachID
+// (status='active', is_primary=1, assigned_at=NOW(), ON CONFLICT DO NOTHING)
+// and marks acceptedInviteID accepted when non-empty.
+func (r *Repository) LinkAthleteToCoach(ctx context.Context, coachID, athleteID, acceptedInviteID string) error {
+	if strings.TrimSpace(coachID) == "" {
+		return fmt.Errorf("coach id is required")
+	}
+	if strings.TrimSpace(athleteID) == "" {
+		return fmt.Errorf("athlete id is required")
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("link athlete to coach: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// RLS context: athlete may write own link; coach may write own tenant.
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_user_id', $1, true)`, athleteID); err != nil {
+		return fmt.Errorf("link athlete to coach: set user rls context: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_coach_id', $1, true)`, coachID); err != nil {
+		return fmt.Errorf("link athlete to coach: set coach rls context: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO coach_athlete_links (coach_id, athlete_id, status, is_primary, assigned_at)
+		 VALUES ($1, $2, 'active', 1, NOW())
+		 ON CONFLICT (coach_id, athlete_id) DO NOTHING`,
+		coachID, athleteID); err != nil {
+		return fmt.Errorf("link athlete to coach: insert link: %w", err)
+	}
+
+	if strings.TrimSpace(acceptedInviteID) != "" {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE pending_invites SET status = 'accepted' WHERE id = $1 AND status = 'pending'`,
+			acceptedInviteID); err != nil {
+			return fmt.Errorf("link athlete to coach: accept invite: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("link athlete to coach: commit: %w", err)
 	}
 	return nil
 }

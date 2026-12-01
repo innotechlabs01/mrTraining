@@ -858,9 +858,9 @@ func RegisterAdminRoutes(api fiber.Router, handler *handlers.AdminHandler, allow
 	admin.Put("/settings", handler.PutSettings)
 	admin.Get("/settings/trm", handler.GetTRMSetting)
 
-// Comision routes (super admin)
-admin.Get("/commission-terms", handler.GetCommissionTerms)
-admin.Put("/commission-terms", handler.PutCommissionTerms)
+	// Comision routes (super admin)
+	admin.Get("/commission-terms", handler.GetCommissionTerms)
+	admin.Put("/commission-terms", handler.PutCommissionTerms)
 }
 
 // RegisterErrorRoutes registers error tracking routes on the auth-protected API group.
@@ -906,4 +906,14 @@ func RegisterTestimonialRoutes(api fiber.Router, handler *handlers.TestimonialHa
 // Used by public landing pages to fetch testimonials for a coach.
 func RegisterPublicTestimonialRoutes(pub fiber.Router, handler *handlers.TestimonialHandler) {
 	handler.RegisterPublicTestimonialRoutes(pub)
+}
+
+// RegisterPublicAuthRoutes registers authentication routes outside the auth
+// group. Registration cannot require an existing session; an optional bearer
+// token is honored when present (an authenticated coach satisfies coach
+// validation, T-001.12).
+func RegisterPublicAuthRoutes(app fiber.Router, handler *handlers.RegisterWithCodeHandler, clerkSecretKey string) {
+	app.Post("/api/v1/auth/register-with-code",
+		middleware.OptionalAuth(clerkSecretKey),
+		handler.RegisterWithCode)
 }

@@ -19,6 +19,7 @@ import (
 	firebase "firebase.google.com/go/v4"
 	"google.golang.org/api/option"
 
+	"github.com/innotechlabs01/mr-training-api/internal/application/authregister"
 	runningapp "github.com/innotechlabs01/mr-training-api/internal/application/running"
 	userapp "github.com/innotechlabs01/mr-training-api/internal/application/user"
 	athleteConsumer "github.com/innotechlabs01/mr-training-api/internal/athlete"
@@ -28,6 +29,7 @@ import (
 	cacheinfrastructure "github.com/innotechlabs01/mr-training-api/internal/infrastructure/cache"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/infisical"
+	inviteinfrastructure "github.com/innotechlabs01/mr-training-api/internal/infrastructure/invite"
 	natsInfra "github.com/innotechlabs01/mr-training-api/internal/infrastructure/nats"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/realtime"
 	userinfra "github.com/innotechlabs01/mr-training-api/internal/infrastructure/user"
@@ -245,10 +247,22 @@ func main() {
 	pub.Get("/landing", middleware.Cache(time.Hour, "landing"), httphandlers.HandlerGetLanding(stdlibDB))
 	pub.Post("/landing/contact", httphandlers.HandlerInsertLandingContact(stdlibDB))
 
+	// Public registration-with-code (T-001.12): registered BEFORE the
+	// RequireAuth middleware on the /api/v1 group so it stays public; an
+	// optional bearer token still authenticates an authenticated coach caller.
+	registerWithCodeHandler := httphandlers.NewRegisterWithCodeHandler(
+		authregister.NewService(
+			userinfra.NewRepository(stdlibDB),
+			inviteinfrastructure.NewRepository(stdlibDB),
+		),
+	)
+	routes.RegisterPublicAuthRoutes(server.App, registerWithCodeHandler, cfg.ClerkSecretKey)
+
 	// Protected API group (Clerk or Firebase auth).
 	var wiring RouteWiringResult
 	if cfg.ClerkSecretKey != "" || firebaseEnabled {
 		api := server.App.Group("/api/v1")
+
 		api.Use(middleware.RequireAuth(cfg.ClerkSecretKey))
 		wiring = registerProtectedRoutesWithDeps(ctx, server.App, api, pub, cfg, db, log, RouteRuntimeDeps{
 			Publisher: busPub,
