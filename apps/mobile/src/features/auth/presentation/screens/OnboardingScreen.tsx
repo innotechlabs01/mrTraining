@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -41,7 +41,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const { height: screenH } = useWindowDimensions();
   const state = useOnboardingState();
   const { step, setStep, user, showScheduleModal, setShowScheduleModal, buildData } = state;
-  const progressAnim = useRef(new Animated.Value(0)).current;
+  const [progressAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(progressAnim, {

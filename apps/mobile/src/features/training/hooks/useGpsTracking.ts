@@ -30,7 +30,9 @@ export function useGpsTracking({
   const generation = useRef(0);
   const starting = useRef(false);
   const onPointRef = useRef(onPoint);
-  onPointRef.current = onPoint;
+  useEffect(() => {
+    onPointRef.current = onPoint;
+  }, [onPoint]);
   const buffer = useRef<GpsPoint[]>([]);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -126,12 +128,21 @@ export function useGpsTracking({
   }, [enabled, upload, workoutId, flushBatch, GPS_ACCURACY_FILTER_METERS, MAX_GPS_BATCH_POINTS]);
 
   useEffect(() => {
-    setPoints([]);
+    (async () => {
+      setPoints([]);
+    })();
   }, [workoutId, exerciseId]);
 
   useEffect(() => {
-    if (enabled) void startTracking();
-    else stopTracking();
+    if (enabled) {
+      (async () => {
+        await startTracking();
+      })();
+    } else {
+      (async () => {
+        stopTracking();
+      })();
+    }
     return stopTracking;
   }, [enabled, startTracking, stopTracking]);
 

@@ -47,11 +47,6 @@ export function useFirebaseAuth() {
   });
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  // Cargar usuario al montar
-  useEffect(() => {
-    loadUser();
-  }, []);
-
   const loadUser = useCallback(async () => {
     setState(prev => ({ ...prev, isLoading: true }));
     try {
@@ -73,10 +68,19 @@ export function useFirebaseAuth() {
     }
   }, []);
 
+  // Cargar usuario al montar
+  useEffect(() => {
+    (async () => {
+      await loadUser();
+    })();
+  }, [loadUser]);
+
   // Forzar recarga de datos del usuario
   const refreshUser = useCallback(() => {
-    loadUser();
-  }, []);
+    (async () => {
+      await loadUser();
+    })();
+  }, [loadUser]);
 
   /** Inicio de sesión con email y password */
   const signIn = useCallback(async (email: string, password: string) => {

@@ -57,7 +57,9 @@ export function MyTicketsScreen() {
   };
 
   useEffect(() => {
-    fetchTickets();
+    (async () => {
+      await fetchTickets();
+    })();
   }, [tab]);
 
   const onRefresh = () => {
@@ -152,7 +154,7 @@ export function MyTicketsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyText}>No tienes tickets{tab !== 'all' ? ` con estado "${STATUS_LABELS[tab]}"` : ''}.</Text>
-            <Text style={styles.emptySubtext}>Pulsa "+" para crear uno nuevo.</Text>
+            <Text style={styles.emptySubtext}>Pulsa &quot;+&quot; para crear uno nuevo.</Text>
           </View>
         }
       />

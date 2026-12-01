@@ -12,9 +12,10 @@
     "android:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli run:android",
     "prebuild:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli prebuild --platform android",
     "config:qa": "APP_VARIANT=qa EXPO_NO_DOTENV=1 node --env-file=.env.qa node_modules/expo/bin/cli config --type public",
-    "test": "jest --passWithNoTests",
+    "test": "jest --passWithNoTests --watchman=false",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "build": "expo export --platform ios",
     "bundle:visualize": "npx react-native-bundle-visualizer"
   },
   "dependencies": {

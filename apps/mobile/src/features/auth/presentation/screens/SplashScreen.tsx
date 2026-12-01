@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Image, useWindowDimensions } from 'react-native';
 import { brandIcon } from '../../../../shared/theme/brandAssets';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -17,10 +17,10 @@ export function SplashScreen({ navigation }: Props) {
   const { width } = useWindowDimensions();
   const [minDelayDone, setMinDelayDone] = useState(false);
 
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-  const dot1 = useRef(new Animated.Value(0)).current;
-  const dot2 = useRef(new Animated.Value(0)).current;
-  const dot3 = useRef(new Animated.Value(0)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0));
+  const [dot1] = useState(() => new Animated.Value(0));
+  const [dot2] = useState(() => new Animated.Value(0));
+  const [dot3] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     // Pulsing halo behind the brand icon

@@ -16,10 +16,6 @@ export function MembershipPlansListScreen({ navigation }: any) {
   const [startingTrial, setStartingTrial] = useState(false);
   const navigationRef = useNavigation();
 
-  useEffect(() => {
-    initPlans();
-  }, [user?.id]);
-
   const initPlans = async () => {
     if (!user?.id) {
       navigation.replace('Auth');
@@ -37,6 +33,12 @@ export function MembershipPlansListScreen({ navigation }: any) {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    (async () => {
+      await initPlans();
+    })();
+  }, [user?.id]);
 
   if (isLoading) {
     return (

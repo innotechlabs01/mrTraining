@@ -49,7 +49,9 @@ export function MembershipPurchaseScreen({ navigation }: Props) {
   }, [user?.id, navigation]);
 
   useEffect(() => {
-    initData();
+    (async () => {
+      await initData();
+    })();
   }, [initData]);
 
   const handlePurchase = useCallback(async () => {

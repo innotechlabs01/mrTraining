@@ -26,14 +26,6 @@ export function MembershipCheckScreen({ navigation }: Props) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [hasCoachLink, setHasCoachLink] = useState(true);
 
-  useEffect(() => {
-    if (!isAuthenticated || !user?.id) {
-      navigation.replace('Auth');
-      return;
-    }
-    checkMembership();
-  }, [isAuthenticated, user?.id, navigation]);
-
   const checkMembership = useCallback(async () => {
     setStatus('loading');
     if (!user?.id) return;
@@ -65,6 +57,16 @@ export function MembershipCheckScreen({ navigation }: Props) {
       showToast('error', 'Error', err instanceof Error ? err.message : 'No se pudo verificar tu estado');
     }
   }, [user?.id, navigation]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      navigation.replace('Auth');
+      return;
+    }
+    (async () => {
+      await checkMembership();
+    })();
+  }, [isAuthenticated, user?.id, navigation, checkMembership]);
 
   if (isLoading || !isAuthenticated) {
     return (

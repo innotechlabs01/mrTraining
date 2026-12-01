@@ -28,13 +28,17 @@ export function InviteAcceptScreen() {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const acceptInFlightRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    const routeCode = route.params?.code;
+  // Sync code from the deep-link route param; adjust during render instead
+  // of a synchronous setState inside an effect.
+  const routeCode = route.params?.code;
+  const [prevRouteCode, setPrevRouteCode] = useState(routeCode);
+  if (routeCode !== prevRouteCode) {
+    setPrevRouteCode(routeCode);
     if (routeCode) {
       setCode(routeCode);
       setManualCode(routeCode);
     }
-  }, [route.params]);
+  }
 
   // Cleanup timeout on unmount
   useEffect(() => {

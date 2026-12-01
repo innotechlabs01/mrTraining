@@ -317,7 +317,9 @@ export function EventDetailScreen({ route, navigation }: Props) {
   // Reset local form state when navigating to another event.
   useEffect(() => {
     initializedEventId.current = null;
-    setAnswers({});
+    (async () => {
+      setAnswers({});
+    })();
   }, [eventIdKey]);
 
   // Initialize from saved responses once per event. A background refetch

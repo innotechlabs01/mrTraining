@@ -2,7 +2,7 @@
  * TrainingPreferencesScreen — edit modality (instant save) and weekly
  * schedule (days + time). Single screen, one primary action per section.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { colors, radius, spacing, typography } from '../../../../shared/theme/tokens';
@@ -43,13 +43,18 @@ export function TrainingPreferencesScreen() {
   const [scheduleTime, setScheduleTime] = useState('');
   const [scheduleSaving, setScheduleSaving] = useState(false);
 
-  useEffect(() => {
-    if (!profile) return;
-    setModality(normalizeModality(profile.modality ?? profile.service_type ?? profile.serviceType));
-    const { days } = profileScheduleRaw(profile);
-    setScheduleDays(new Set(scheduleDayKeys(days)));
-    setScheduleTime(profileScheduleRaw(profile).time);
-  }, [profile]);
+  // Sync editable schedule state when the profile loads/changes; adjust
+  // during render instead of synchronous setState inside an effect.
+  const [prevProfile, setPrevProfile] = useState(profile);
+  if (profile !== prevProfile) {
+    setPrevProfile(profile);
+    if (profile) {
+      setModality(normalizeModality(profile.modality ?? profile.service_type ?? profile.serviceType));
+      const { days } = profileScheduleRaw(profile);
+      setScheduleDays(new Set(scheduleDayKeys(days)));
+      setScheduleTime(profileScheduleRaw(profile).time);
+    }
+  }
 
   const handleModalitySelect = async (next: AthleteModality) => {
     if (next === modality) return;

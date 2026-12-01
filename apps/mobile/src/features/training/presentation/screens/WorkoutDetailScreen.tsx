@@ -231,8 +231,9 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
     return sum + ex.sets * (1.5 / 60 + perSetMin);
   }, 0);
 
-  // Group exercises by phase for visual sections.
-  const phaseGroups = useMemo(() => {
+  // Group exercises by phase for visual sections. Plain derivation; no manual
+  // memoization to preserve (React Compiler memoizes as needed).
+  const phaseGroups = (() => {
     const groups: { phase: string; accent: string; exercises: { ex: Exercise; num: number }[] }[] = [];
     let counter = 1;
     for (const ex of exercises) {
@@ -246,7 +247,7 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
       group.exercises.push({ ex, num: counter++ });
     }
     return groups;
-  }, [exercises]);
+  })();
 
   return (
     <SafeAreaView style={styles.container}>

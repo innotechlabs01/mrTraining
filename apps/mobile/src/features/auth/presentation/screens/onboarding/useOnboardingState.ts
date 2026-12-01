@@ -43,14 +43,15 @@ export function useOnboardingState() {
 
   // Pre-fill from Firebase when user loads
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    (async () => {
       if (user.firstName && !firstName) setFirstName(user.firstName);
       if (user.lastName && !lastName) setLastName(user.lastName ?? '');
       const firebaseEmail =
         user.primaryEmailAddress?.emailAddress ?? user.emailAddresses?.[0]?.emailAddress ?? '';
       if (firebaseEmail && !email) setEmail(firebaseEmail);
       if (user.firstName && !nickname) setNickname(user.firstName);
-    }
+    })();
   }, [user, firstName, lastName, email, nickname]);
 
   const toggleSport = (item: string) => {
