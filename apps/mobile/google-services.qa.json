@@ -12,7 +12,28 @@
           "package_name": "com.innotechlabssas.mrtraining.qa"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "399408860598-8go0muu3i8iin3ovs5cdbrft4g0ajhah.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.innotechlabssas.mrtraining.qa",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "399408860598-l1tlgisrjss19iinv9fk6hsb8q6fn42e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.innotechlabssas.mrtraining.qa",
+            "certificate_hash": "04f6858f89b2b343f017713f3856140fdff68383"
+          }
+        },
+        {
+          "client_id": "399408860598-akrfsfc3b13i6evkiticb6esdbd3b540.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyC91SIfdzkJh88BpUswv2fzoJeSPFLoal0"
@@ -20,7 +41,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "399408860598-akrfsfc3b13i6evkiticb6esdbd3b540.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "399408860598-ds9d30rl1o3kqih0j1f796c6ofcrq1ce.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.innotechlabssas.mrtraining.qa"
+              }
+            }
+          ]
         }
       }
     }

@@ -30,7 +30,7 @@ sha256_str() {
 
 sha256_files() {
   local combined=""
-  for f in "$ENV_API_LOCAL" "$ENV_API_QA" "$ENV_WEB_LOCAL" "$ENV_MOBILE_LOCAL" "$ENV_MOBILE_QA"; do
+  for f in "$ENV_API_LOCAL" "$ENV_API_QA" "$ENV_WEB_LOCAL" "$ENV_MOBILE_LOCAL" "$ENV_MOBILE_QA" "${ROOT_DIR}/apps/mobile/google-services.qa.json" "${ROOT_DIR}/apps/mobile/GoogleService-Info.qa.plist"; do
     if [[ -f "$f" ]]; then
       combined="${combined}$(shasum -a 256 "$f" | awk '{print $1}')"
     fi
@@ -204,9 +204,16 @@ sync_qa_to_gcp_secret_manager() {
     upsert_gsm_if_changed "FIREBASE_SERVICE_ACCOUNT_QA" "$(read_env_key "$ENV_API_QA" FIREBASE_SERVICE_ACCOUNT)"
   fi
 
-  # 2. Mobile QA secrets (apps/mobile/.env.qa)
+  # 2. Mobile QA secrets (apps/mobile/.env.qa + Firebase QA configs)
   if [[ -f "$ENV_MOBILE_QA" ]]; then
     upsert_gsm_if_changed "MOBILE_QA_EXPO_PUBLIC_GO_API_URL"            "$(read_env_key "$ENV_MOBILE_QA" EXPO_PUBLIC_GO_API_URL)"
+    upsert_gsm_if_changed "MOBILE_QA_EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID"  "$(read_env_key "$ENV_MOBILE_QA" EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID)"
+  fi
+  if [[ -f "${ROOT_DIR}/apps/mobile/google-services.qa.json" ]]; then
+    upsert_gsm_if_changed "FIREBASE_GOOGLE_SERVICES_JSON_QA"            "$(cat "${ROOT_DIR}/apps/mobile/google-services.qa.json")"
+  fi
+  if [[ -f "${ROOT_DIR}/apps/mobile/GoogleService-Info.qa.plist" ]]; then
+    upsert_gsm_if_changed "MOBILE_QA_GOOGLE_SERVICE_INFO_PLIST"         "$(cat "${ROOT_DIR}/apps/mobile/GoogleService-Info.qa.plist")"
   fi
 }
 
@@ -216,6 +223,14 @@ if TOKEN="$(get_infisical_token)"; then
   sync_env_file_to_infisical "$ENV_MOBILE_LOCAL" "development" "/mobile" "$TOKEN"
   sync_env_file_to_infisical "$ENV_API_QA"       "qa"          "/api"    "$TOKEN"
   sync_env_file_to_infisical "$ENV_MOBILE_QA"    "qa"          "/mobile" "$TOKEN"
+  if [[ -f "${ROOT_DIR}/apps/mobile/google-services.qa.json" ]]; then
+    upsert_infisical_secret_if_changed "$TOKEN" "qa" "/mobile" "FIREBASE_GOOGLE_SERVICES_JSON_QA" "$(cat "${ROOT_DIR}/apps/mobile/google-services.qa.json")"
+  fi
+  if [[ -f "${ROOT_DIR}/apps/mobile/GoogleService-Info.qa.plist" ]]; then
+    upsert_infisical_secret_if_changed "$TOKEN" "qa" "/mobile" "GOOGLE_SERVICE_INFO_PLIST_QA" "$(cat "${ROOT_DIR}/apps/mobile/GoogleService-Info.qa.plist")"
+  fi
+else
+  echo "⚠️  Infisical no autenticado/disponible — omitiendo sync a Infisical."
 fi
 
 sync_qa_to_gcp_secret_manager
