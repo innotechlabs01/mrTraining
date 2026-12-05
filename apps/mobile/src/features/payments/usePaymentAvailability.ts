@@ -23,7 +23,9 @@ export function usePaymentAvailability(enabled = true) {
   }, [enabled]);
 
   useEffect(() => {
-    void fetch();
+    (async () => {
+      await fetch();
+    })();
   }, [fetch]);
 
   const checkoutAllowed = loading

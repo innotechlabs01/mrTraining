@@ -140,8 +140,7 @@ function ExerciseVideoPlayerInner({
   const handleReplay = useCallback(() => {
     metricsRef.current.replayCount++
     isReplayRef.current = false
-    player.currentTime = 0
-    player.play()
+    player.replay()
   }, [player])
 
   if (!hasVideoSource(videoUrl)) return null

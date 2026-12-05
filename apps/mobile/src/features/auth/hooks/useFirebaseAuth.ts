@@ -5,13 +5,13 @@ import type { RootStackParamList } from '../../../navigation/Navigation';
 import {
   signInWithPassword,
   registerWithPassword,
-  signOutFromClerk,
-  getCurrentUserClerk,
+  signOutFromFirebase,
+  getCurrentUserFirebase,
   verifyTokenForBackend,
-} from '../services/clerkApi';
+} from '../services/firebaseApi';
 import { Alert } from 'react-native';
 
-export interface ClerkUser {
+export interface AuthUser {
   id: string;
   email: string;
   full_name?: string | null;
@@ -23,14 +23,14 @@ export interface ClerkUser {
 }
 
 export interface AuthState {
-  user: ClerkUser | null;
+  user: AuthUser | null;
   isLoading: boolean;
   error: string | null;
   isAuthenticated: boolean;
 }
 
 /**
- * Hook personalizado para autenticación usando Clerk API REST.
+ * Hook personalizado para autenticación con Firebase.
  * 
  * Ventajas:
  * - Diseño UI completamente personalizable
@@ -38,7 +38,7 @@ export interface AuthState {
  * - Mismo token JWT para Go API
  * - Control total sobre flujos de auth
  */
-export function useClerkAuth() {
+export function useFirebaseAuth() {
   const [state, setState] = useState<AuthState>({
     user: null,
     isLoading: true,
@@ -47,15 +47,10 @@ export function useClerkAuth() {
   });
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  // Cargar usuario al montar
-  useEffect(() => {
-    loadUser();
-  }, []);
-
   const loadUser = useCallback(async () => {
     setState(prev => ({ ...prev, isLoading: true }));
     try {
-      const user = await getCurrentUserClerk();
+      const user = await getCurrentUserFirebase();
       setState({
         user,
         isLoading: false,
@@ -63,7 +58,7 @@ export function useClerkAuth() {
         isAuthenticated: user !== null,
       });
     } catch (error: any) {
-      console.error('Error cargando usuario de Clerk:', error);
+      console.error('Error cargando usuario de Firebase:', error);
       setState({
         user: null,
         isLoading: false,
@@ -73,10 +68,19 @@ export function useClerkAuth() {
     }
   }, []);
 
+  // Cargar usuario al montar
+  useEffect(() => {
+    (async () => {
+      await loadUser();
+    })();
+  }, [loadUser]);
+
   // Forzar recarga de datos del usuario
   const refreshUser = useCallback(() => {
-    loadUser();
-  }, []);
+    (async () => {
+      await loadUser();
+    })();
+  }, [loadUser]);
 
   /** Inicio de sesión con email y password */
   const signIn = useCallback(async (email: string, password: string) => {
@@ -165,7 +169,7 @@ navigation.navigate('AthleteTabs' as never);
   /** Cierra la sesión */
   const handleSignOut = useCallback(async () => {
     try {
-      await signOutFromClerk();
+      await signOutFromFirebase();
       setState({
         user: null,
         isLoading: false,

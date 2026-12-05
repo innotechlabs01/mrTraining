@@ -4,21 +4,17 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'rea
 import { showToast } from '../../../../shared/components/ui/Toast';
 import { getAvailablePlans } from '../../services/membershipService';
 import { smartClient as apiClient } from '../../../../infrastructure/api/client';
-import { useClerkAuth } from '../../hooks/useClerkAuth';
+import { useFirebaseAuth } from '../../hooks/useFirebaseAuth';
 import { colors, radius, spacing } from '../../../../shared/theme/tokens';
 import { ScreenHeader } from '../../../../shared/components/ui/ScreenHeader';
 import { PrimaryButton } from '../../../../shared/components/ui/PrimaryButton';
 
 export function MembershipPlansListScreen({ navigation }: any) {
-  const { user } = useClerkAuth();
+  const { user } = useFirebaseAuth();
   const [plans, setPlans] = useState<Array<any>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [startingTrial, setStartingTrial] = useState(false);
   const navigationRef = useNavigation();
-
-  useEffect(() => {
-    initPlans();
-  }, [user?.id]);
 
   const initPlans = async () => {
     if (!user?.id) {
@@ -37,6 +33,12 @@ export function MembershipPlansListScreen({ navigation }: any) {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    (async () => {
+      await initPlans();
+    })();
+  }, [user?.id]);
 
   if (isLoading) {
     return (

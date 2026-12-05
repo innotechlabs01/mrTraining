@@ -4,7 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../../navigation/Navigation';
 import { showToast } from '../../../../shared/components/ui/Toast';
 import { getAvailablePlans, purchaseMembership, type Plan } from '../../services/membershipService';
-import { useClerkAuth } from '../../hooks/useClerkAuth';
+import { useFirebaseAuth } from '../../hooks/useFirebaseAuth';
 import { usePaymentAvailability } from '../../../payments/usePaymentAvailability';
 import { colors, layout, radius, spacing, typography } from '../../../../shared/theme/tokens';
 import { ScreenHeader } from '../../../../shared/components/ui/ScreenHeader';
@@ -21,7 +21,7 @@ type Props = {
 };
 
 export function MembershipPurchaseScreen({ navigation }: Props) {
-  const { user } = useClerkAuth();
+  const { user } = useFirebaseAuth();
   const { availability, checkoutAllowed } = usePaymentAvailability();
 
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
@@ -49,7 +49,9 @@ export function MembershipPurchaseScreen({ navigation }: Props) {
   }, [user?.id, navigation]);
 
   useEffect(() => {
-    initData();
+    (async () => {
+      await initData();
+    })();
   }, [initData]);
 
   const handlePurchase = useCallback(async () => {

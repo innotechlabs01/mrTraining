@@ -2,19 +2,19 @@
  * Unit tests for API client: 401 retry with token-change guard.
  */
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
-import { refreshClerkToken } from '../../auth/clerk';
+import { refreshAuthToken } from '../../auth/firebaseAuth';
 
 // Mock the auth module
-jest.mock('../../auth/clerk', () => ({
-  ...jest.requireActual('../../auth/clerk'),
-  refreshClerkToken: jest.fn(),
+jest.mock('../../auth/firebaseAuth', () => ({
+  ...jest.requireActual('../../auth/firebaseAuth'),
+  refreshAuthToken: jest.fn(),
 }));
 
 // Mock axios
 jest.mock('axios');
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
-const mockedRefreshClerkToken = refreshClerkToken as jest.MockedFunction<typeof refreshClerkToken>;
+const mockedRefreshAuthToken = refreshAuthToken as jest.MockedFunction<typeof refreshAuthToken>;
 
 describe('API Client - 401 Token Change Guard', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,7 +77,7 @@ describe('API Client - 401 Token Change Guard', () => {
     });
 
     it('retries when fresh token differs from failed token', async () => {
-      mockedRefreshClerkToken.mockResolvedValue(freshToken);
+      mockedRefreshAuthToken.mockResolvedValue(freshToken);
       mockClientFn.mockResolvedValue({ status: 200, data: 'success' });
 
       // Simulate the interceptor logic
@@ -97,7 +97,7 @@ describe('API Client - 401 Token Change Guard', () => {
             ? failedAuthHeader.replace('Bearer ', '')
             : '';
 
-        const token = await refreshClerkToken();
+        const token = await refreshAuthToken();
         if (token && token !== extractedFailedToken && error.config.headers) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (error.config.headers as any).Authorization = `Bearer ${token}`;
@@ -105,7 +105,7 @@ describe('API Client - 401 Token Change Guard', () => {
         }
       }
 
-      expect(mockedRefreshClerkToken).toHaveBeenCalledTimes(1);
+      expect(mockedRefreshAuthToken).toHaveBeenCalledTimes(1);
       expect(mockClientFn).toHaveBeenCalledTimes(1);
       expect(mockClientFn).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -117,7 +117,7 @@ describe('API Client - 401 Token Change Guard', () => {
     });
 
     it('does NOT retry when fresh token is identical to failed token', async () => {
-      mockedRefreshClerkToken.mockResolvedValue(sameToken);
+      mockedRefreshAuthToken.mockResolvedValue(sameToken);
       mockClientFn.mockResolvedValue({ status: 200, data: 'success' });
 
       const error = {
@@ -135,7 +135,7 @@ describe('API Client - 401 Token Change Guard', () => {
             ? failedAuthHeader.replace('Bearer ', '')
             : '';
 
-        const token = await refreshClerkToken();
+        const token = await refreshAuthToken();
         if (token && token !== extractedFailedToken && error.config.headers) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (error.config.headers as any).Authorization = `Bearer ${token}`;
@@ -143,12 +143,12 @@ describe('API Client - 401 Token Change Guard', () => {
         }
       }
 
-      expect(mockedRefreshClerkToken).toHaveBeenCalledTimes(1);
+      expect(mockedRefreshAuthToken).toHaveBeenCalledTimes(1);
       expect(mockClientFn).not.toHaveBeenCalled();
     });
 
-    it('does NOT retry when refreshClerkToken returns null', async () => {
-      mockedRefreshClerkToken.mockResolvedValue(null);
+    it('does NOT retry when refreshAuthToken returns null', async () => {
+      mockedRefreshAuthToken.mockResolvedValue(null);
       mockClientFn.mockResolvedValue({ status: 200, data: 'success' });
 
       const error = {
@@ -166,7 +166,7 @@ describe('API Client - 401 Token Change Guard', () => {
             ? failedAuthHeader.replace('Bearer ', '')
             : '';
 
-        const token = await refreshClerkToken();
+        const token = await refreshAuthToken();
         if (token && token !== extractedFailedToken && error.config.headers) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (error.config.headers as any).Authorization = `Bearer ${token}`;
@@ -174,12 +174,12 @@ describe('API Client - 401 Token Change Guard', () => {
         }
       }
 
-      expect(mockedRefreshClerkToken).toHaveBeenCalledTimes(1);
+      expect(mockedRefreshAuthToken).toHaveBeenCalledTimes(1);
       expect(mockClientFn).not.toHaveBeenCalled();
     });
 
-    it('does NOT retry when refreshClerkToken throws', async () => {
-      mockedRefreshClerkToken.mockRejectedValue(new Error('Clerk error'));
+    it('does NOT retry when refreshAuthToken throws', async () => {
+      mockedRefreshAuthToken.mockRejectedValue(new Error('Auth error'));
       mockClientFn.mockResolvedValue({ status: 200, data: 'success' });
 
       const error = {
@@ -198,7 +198,7 @@ describe('API Client - 401 Token Change Guard', () => {
             : '';
 
         try {
-          const token = await refreshClerkToken();
+          const token = await refreshAuthToken();
           if (token && token !== extractedFailedToken && error.config.headers) {
             error.config.headers.Authorization = `Bearer ${token}`;
             await mockClientFn(error.config);
@@ -208,12 +208,12 @@ describe('API Client - 401 Token Change Guard', () => {
         }
       }
 
-      expect(mockedRefreshClerkToken).toHaveBeenCalledTimes(1);
+      expect(mockedRefreshAuthToken).toHaveBeenCalledTimes(1);
       expect(mockClientFn).not.toHaveBeenCalled();
     });
 
     it('retries when no Authorization header present (empty failed token)', async () => {
-      mockedRefreshClerkToken.mockResolvedValue(freshToken);
+      mockedRefreshAuthToken.mockResolvedValue(freshToken);
       mockClientFn.mockResolvedValue({ status: 200, data: 'success' });
 
       const error = {
@@ -234,7 +234,7 @@ describe('API Client - 401 Token Change Guard', () => {
             ? failedAuthHeader.replace('Bearer ', '')
             : '';
 
-        const token = await refreshClerkToken();
+        const token = await refreshAuthToken();
         if (token && token !== extractedFailedToken && error.config.headers) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (error.config.headers as any).Authorization = `Bearer ${token}`;
@@ -242,13 +242,13 @@ describe('API Client - 401 Token Change Guard', () => {
         }
       }
 
-      expect(mockedRefreshClerkToken).toHaveBeenCalledTimes(1);
+      expect(mockedRefreshAuthToken).toHaveBeenCalledTimes(1);
       // Should still retry since extractedFailedToken is '' and freshToken !== ''
       expect(mockClientFn).toHaveBeenCalledTimes(1);
     });
 
     it('only retries once (_retry flag prevents loop)', async () => {
-      mockedRefreshClerkToken.mockResolvedValue(freshToken);
+      mockedRefreshAuthToken.mockResolvedValue(freshToken);
       mockClientFn
         .mockResolvedValueOnce({ status: 401 }) // First retry still 401
         .mockResolvedValueOnce({ status: 200, data: 'success' }); // Second call (not reached due to _retry)
@@ -268,7 +268,7 @@ describe('API Client - 401 Token Change Guard', () => {
             ? failedAuthHeader.replace('Bearer ', '')
             : '';
 
-        const token = await refreshClerkToken();
+        const token = await refreshAuthToken();
         if (token && token !== extractedFailedToken && error.config.headers) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (error.config.headers as any).Authorization = `Bearer ${token}`;
@@ -276,7 +276,7 @@ describe('API Client - 401 Token Change Guard', () => {
         }
       }
 
-      expect(mockedRefreshClerkToken).not.toHaveBeenCalled();
+      expect(mockedRefreshAuthToken).not.toHaveBeenCalled();
       expect(mockClientFn).not.toHaveBeenCalled();
     });
   });

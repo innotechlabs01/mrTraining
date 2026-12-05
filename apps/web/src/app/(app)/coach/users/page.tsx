@@ -7,7 +7,8 @@ import { motion } from 'framer-motion'
 import { Search, Flag, ShieldCheck, ShieldAlert, ShieldX, RefreshCw, UserPlus, Copy, Check, Smartphone, Share2, QrCode } from 'lucide-react'
 import { useAthletes } from '@/features/coach/hooks/useAthletes'
 import { useCoachPanel } from '@/features/coach/components/layout/CoachPanelContext'
-import { coachingApi } from '@/features/shared/api/client'
+import { coachingApi, coachApi } from '@/features/shared/api/client'
+import { buildCoachDownloadLink } from '@/features/coach/utils/coachInviteLink'
 import { cn } from '@/lib/utils'
 import { InviteAthleteModal } from '@/features/coach/components/InviteAthleteModal'
 
@@ -91,9 +92,16 @@ export default function CoachUsersPage() {
       .finally(() => setCoachLoading(false))
   }, [clerkCoachCode])
 
-  const inviteLink = coachCode
-    ? `${process.env.NEXT_PUBLIC_WEB_INVITE_URL || 'https://mr-training.vercel.app/invite'}?code=${coachCode}`
-    : ''
+  // T-001.4: shareable download link `download?coachCode=<code>`.
+  const inviteLink = coachCode ? buildCoachDownloadLink(coachCode) : ''
+
+  // T-001.4: store a link-only pending invite (pending_invites.coach_code)
+  // once the coach code is known. Best-effort; link still works if this fails.
+  useEffect(() => {
+    if (!coachCode) return
+    // T-001.4: store pending_invites.coach_code. Best-effort; link still works.
+    coachApi.createCoachCodePendingInvite().catch(() => {})
+  }, [coachCode])
 
   const handleCopy = async () => {
     if (!inviteLink) return

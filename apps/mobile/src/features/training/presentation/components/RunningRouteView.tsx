@@ -219,9 +219,11 @@ export function RunningRouteView({
     if (!enableVoiceCues || !progress || !livePosition) return
     const currentKm = Math.floor(progress.distanceAlongRoute / 1000)
     if (currentKm > 0 && !announcedKm.has(currentKm)) {
-      setAnnouncedKm(prev => new Set(prev).add(currentKm))
-      const pace = progress.totalDistance > 0 ? (progress.distanceAlongRoute / 1000) / (progress.distanceAlongRoute / progress.totalDistance) : 0 // rough
-      Speech.speak(`Kilómetro ${currentKm} completado`, { language: 'es-ES', rate: 0.9 })
+      (async () => {
+        setAnnouncedKm(prev => new Set(prev).add(currentKm))
+        const pace = progress.totalDistance > 0 ? (progress.distanceAlongRoute / 1000) / (progress.distanceAlongRoute / progress.totalDistance) : 0 // rough
+        Speech.speak(`Kilómetro ${currentKm} completado`, { language: 'es-ES', rate: 0.9 })
+      })();
     }
   }, [progress?.distanceAlongRoute, enableVoiceCues, announcedKm])
 
@@ -230,18 +232,19 @@ export function RunningRouteView({
     if (!enableHaptics || !progress) return
     if (progress.isOffRoute && !offRouteAlerted) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
-      setOffRouteAlerted(true)
+      ;(async () => { setOffRouteAlerted(true) })()
     } else if (!progress.isOffRoute) {
-      setOffRouteAlerted(false)
+      ;(async () => { setOffRouteAlerted(false) })()
     }
   }, [progress?.isOffRoute, enableHaptics, offRouteAlerted])
 
   // Calculate progress when position or route changes
   useEffect(() => {
-    if (!livePosition || routePoints.length < 2) {
-      setProgress(null);
-      return;
-    }
+    (async () => {
+      if (!livePosition || routePoints.length < 2) {
+        setProgress(null);
+        return;
+      }
 
     const { index: nearestIndex, distanceAlong, distanceToRoute } = findNearestOnRoute(livePosition, routePoints);
     const progressPercent = totalDistance > 0 ? Math.min(100, (distanceAlong / totalDistance) * 100) : 0;
@@ -255,8 +258,9 @@ export function RunningRouteView({
       nearestPointIndex: nearestIndex,
     };
 
-    setProgress(newProgress);
-    onProgress?.(newProgress);
+      setProgress(newProgress);
+      onProgress?.(newProgress);
+    })();
   }, [livePosition, routePoints, totalDistance, onProgress]);
 
   // Follow user location on map
@@ -299,6 +303,16 @@ export function RunningRouteView({
     };
   }, [routePoints.length]);
 
+  const initialRegion = useMemo(() => {
+    const first = routePoints[0];
+    return {
+      latitude: first?.latitude ?? 0,
+      longitude: first?.longitude ?? 0,
+      latitudeDelta: 0.02,
+      longitudeDelta: 0.02,
+    };
+  }, [routePoints]);
+
   if (routePoints.length === 0) {
     return (
       <View style={[styles.wrapper, { height }]}>
@@ -306,16 +320,6 @@ export function RunningRouteView({
       </View>
     );
   }
-
-  const initialRegion = useMemo(
-    () => ({
-      latitude: routePoints[0].latitude,
-      longitude: routePoints[0].longitude,
-      latitudeDelta: 0.02,
-      longitudeDelta: 0.02,
-    }),
-    [routePoints]
-  );
 
   return (
     <View style={[styles.wrapper, { height }]}>

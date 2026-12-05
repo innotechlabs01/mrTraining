@@ -2,7 +2,7 @@
   "expo": {
     "name": "MR Training",
     "slug": "mr-training",
-    "version": "0.0.4",
+    "version": "0.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -101,6 +101,7 @@
         ]
       },
       "entitlements": {
+        "com.apple.developer.applesignin": ["Default"],
         "com.apple.developer.healthkit": true,
         "com.apple.developer.healthkit.access": [],
         "com.apple.developer.healthkit.background-delivery": true
@@ -219,7 +220,6 @@
       "favicon": "./assets/favicon.png"
     },
     "extra": {
-      "clerkPublishableKey": "pk_test_dXByaWdodC1tYXJ0ZW4tNjQuY2xlcmsuYWNjb3VudHMuZGV2JA",
       "apiBaseUrl": "https://mr-training-backend-fybayujyeq-uc.a.run.app",
       "goApiUrl": "https://mr-training-backend-fybayujyeq-uc.a.run.app",
       "eas": {

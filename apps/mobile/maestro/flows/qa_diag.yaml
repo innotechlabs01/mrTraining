@@ -1,0 +1,13 @@
+appId: com.innotechlabssas.mrtraining.qa
+name: QA diagnostic launch (ver qué pantalla aparece)
+tags:
+  - mobile
+  - qa
+  - diagnostic
+---
+- launchApp:
+    clearState: true
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- takeScreenshot: qa_diag_launch

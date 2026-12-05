@@ -35,6 +35,10 @@ func (r *activationRepository) GetByID(ctx context.Context, id string) (*userdom
 	return nil, errors.NotFound("User", id)
 }
 
+func (r *activationRepository) ResolveFirebaseUser(ctx context.Context, profile userdomain.FirebaseProfile) (string, string, error) {
+	return "", "", nil
+}
+
 func (r *activationRepository) EnsureUser(ctx context.Context, id, email, name, role string) error {
 	r.ensureUserCalls = append(r.ensureUserCalls, role)
 	return nil
@@ -183,7 +187,7 @@ func TestSaveCoachOnboarding_PersistsAnswers(t *testing.T) {
 
 func TestSaveCoachOnboarding_RejectsIncompleteAnswers(t *testing.T) {
 	cases := []struct {
-		name      string
+		name       string
 		onboarding userdomain.CoachOnboarding
 	}{
 		{

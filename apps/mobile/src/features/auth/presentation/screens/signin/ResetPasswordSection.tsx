@@ -18,7 +18,7 @@ type Props = {
   onResend: () => void;
 };
 
-// Reset-password band — 6-digit code + new password, Clerk reset_password_email_code flow.
+// Reset-password band — 6-digit code + new password, Firebase password-reset email code flow.
 export function ResetPasswordSection({
   email,
   code,

@@ -74,7 +74,7 @@ async function runFormMetricsSync(options: FormMetricsSyncOptions = {}): Promise
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
-      // Send batch to Go API via smartClient (adds Clerk JWT Authorization header).
+      // Send batch to Go API via smartClient (adds Firebase ID token Authorization header).
       // Go API appresponse.Success returns { synced: number, failed: number }.
       // Also tolerate legacy { success: true, data: { synced } } envelope.
       const { data } = await smartClient.post<{

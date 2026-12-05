@@ -98,7 +98,9 @@ export function AllyOperationsScreen() {
   }, []);
 
   React.useEffect(() => {
-    loadOperations();
+    (async () => {
+      await loadOperations();
+    })();
   }, [loadOperations]);
 
   const formatDate = (dateStr: string) => {

@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import { useUser } from "@clerk/clerk-expo";
+import { useUser } from '@infrastructure/auth/firebaseAuthHooks';
 import { smartClient as apiClient } from "../../../../infrastructure/api/client";
 import {
   AthleteMetricsResponseListSchema,

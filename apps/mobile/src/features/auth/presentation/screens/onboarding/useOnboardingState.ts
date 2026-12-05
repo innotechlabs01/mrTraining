@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useUser } from '@clerk/clerk-expo';
+import { useUser } from '@infrastructure/auth/firebaseAuthHooks';
 import {
   AGE_DEFAULT,
   HEIGHT_DEFAULT_CM,
@@ -41,16 +41,17 @@ export function useOnboardingState() {
   const [phone, setPhone] = useState('');
   const [showScheduleModal, setShowScheduleModal] = useState(false);
 
-  // Pre-fill from Clerk when user loads
+  // Pre-fill from Firebase when user loads
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    (async () => {
       if (user.firstName && !firstName) setFirstName(user.firstName);
       if (user.lastName && !lastName) setLastName(user.lastName ?? '');
-      const clerkEmail =
+      const firebaseEmail =
         user.primaryEmailAddress?.emailAddress ?? user.emailAddresses?.[0]?.emailAddress ?? '';
-      if (clerkEmail && !email) setEmail(clerkEmail);
+      if (firebaseEmail && !email) setEmail(firebaseEmail);
       if (user.firstName && !nickname) setNickname(user.firstName);
-    }
+    })();
   }, [user, firstName, lastName, email, nickname]);
 
   const toggleSport = (item: string) => {

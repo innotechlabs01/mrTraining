@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth, useClerk, useSignIn, useSignUp } from '@clerk/clerk-expo';
+import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updateProfile, type User } from '@react-native-firebase/auth';
 import { smartClient as apiClient } from '../../../../../infrastructure/api/client';
 import { showToast } from '../../../../../shared/components/ui/Toast';
 import {
@@ -9,8 +9,9 @@ import {
   type OnboardingPayload,
 } from '../onboardingPending';
 import { getCachedCoachCode, cacheCoachCode } from '../coachCodeCache';
+import { registerFirebaseUserWithCoachCode } from '../../../services/registerWithCode';
 import { texts } from '../../../../../shared/i18n/texts';
-import { resolveAuthError } from './clerkErrors';
+import { resolveAuthError } from './authErrors';
 
 const t = texts.screens.signIn;
 
@@ -22,25 +23,27 @@ type UseSignInFormOptions = {
   initialCode?: string | undefined;
   initialMode?: SignInMode | undefined;
   getOnboardingData: () => OnboardingPayload | undefined;
+  /**
+   * Called when register-with-code returns a `coachId`
+   * (coach linked) → navigate straight to AthleteTabs, no re-ask.
+   */
+  onCoachLinked?: () => void;
 };
 
 /**
- * Email/password sign-in + sign-up form state.
+ * Email/password sign-in + sign-up form state, Firebase-backed.
  *
  * Concerns kept OUT of this hook (single responsibility):
  * - Password reset flow → usePasswordReset()
- * - Error copy/mapping → clerkErrors.resolveAuthError()
+ * - Error copy/mapping → authErrors.resolveAuthError()
  * - Session routing on auth success → SignInScreen redirect effect
  */
 export function useSignInForm({
   initialCode,
   initialMode,
   getOnboardingData,
+  onCoachLinked,
 }: UseSignInFormOptions) {
-  const { signIn, setActive, isLoaded: signInLoaded } = useSignIn();
-  const { signUp, setActive: setActiveSignUp, isLoaded: signUpLoaded } = useSignUp();
-  const { isSignedIn } = useAuth();
-  const { signOut } = useClerk();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -48,6 +51,9 @@ export function useSignInForm({
   const [coachCode, setCoachCode] = useState(initialCode ?? '');
   const [mode, setMode] = useState<SignInMode>(initialMode ?? 'signin');
   const [loading, setLoading] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(!!getAuth().currentUser);
+
+  useEffect(() => onAuthStateChanged(getAuth(), (u: User | null) => setIsSignedIn(!!u)), []);
 
   // Returning athletes do not need to retype the invite code; auto-fill from cache.
   useEffect(() => {
@@ -108,27 +114,6 @@ export function useSignInForm({
     await acceptInviteIfPresent(normalizedCode);
   };
 
-  /**
-   * Clerk's internal navigation can throw (e.g. "Cannot read property 'href'")
-   * AFTER the session was already created. Recover by activating the session
-   * directly instead of failing the whole sign-in.
-   */
-  const recoverSessionFromInternalError = async (
-    err: unknown,
-  ): Promise<boolean> => {
-    if (!(err instanceof TypeError) || !setActive) return false;
-    const sessionCreated = (signIn as { createdSessionId?: string | null })
-      .createdSessionId;
-    if (!sessionCreated) return false;
-    try {
-      await setActive({ session: sessionCreated });
-      return true;
-    } catch (activateErr) {
-      console.error('[Auth] session activate recovery failed:', activateErr);
-      return false;
-    }
-  };
-
   const handleSubmit = async () => {
     if (!email.trim() || !password.trim()) {
       showToast('error', t.errorTitle, t.completeAllFields);
@@ -158,32 +143,20 @@ export function useSignInForm({
         showToast('info', t.errorTitle, 'Ya tienes una sesión activa.');
         return;
       }
-      if (!signInLoaded) {
-        showToast('info', t.waitTitle, t.authInProgress);
-        return;
-      }
       setLoading(true);
       try {
-        const result = await signIn.create({
-          identifier: email.trim(),
-          password,
-        });
-        if (result.status === 'complete') {
-          await setActive({ session: result.createdSessionId });
-          await afterSessionActive(normalizedCode, true);
-        } else {
-          showToast('error', t.signInFailedTitle, t.signInFailedFallback);
-        }
+        const credential = await signInWithEmailAndPassword(getAuth(), email.trim(), password);
+        // register-with-code first: provision/link coach server-side.
+        const registered = await registerFirebaseUserWithCoachCode(credential.user, normalizedCode);
+        await afterSessionActive(normalizedCode, true);
+        if (registered?.coachId) onCoachLinked?.();
       } catch (err: unknown) {
-        if (await recoverSessionFromInternalError(err)) return;
         const resolved = resolveAuthError(err, 'signin');
         console.error('[Auth] Sign-in error:', err);
         showToast(resolved.kind, resolved.title, resolved.message);
-        // Stale client session (backend has session, local says signed-out):
-        // clear it so the next attempt works.
         if (resolved.shouldSignOut && !isSignedIn) {
           try {
-            await signOut();
+            await signOut(getAuth());
             showToast('info', t.errorTitle, 'Sesión restaurada. Intenta de nuevo.');
           } catch (soErr) {
             console.error('[Auth] signOut recovery failed:', soErr);
@@ -193,32 +166,29 @@ export function useSignInForm({
         setLoading(false);
       }
     } else {
-      if (!signUpLoaded) {
-        showToast('info', t.waitTitle, t.authInProgress);
-        return;
-      }
       setLoading(true);
       try {
-        const result = await signUp.create({
-          emailAddress: email.trim(),
-          password,
-          unsafeMetadata: { coachCode: normalizedCode },
-        });
-        if (result.status === 'complete') {
-          await setActiveSignUp({ session: result.createdSessionId });
-          await afterSessionActive(normalizedCode, false);
-        } else {
-          // Email verification pending — buffer onboarding data for later.
-          const onboarding = getOnboardingData();
-          if (onboarding) {
-            savePendingOnboarding(onboarding);
-          }
-          showToast('success', t.checkEmailTitle, t.checkEmailBody);
+        const credential = await createUserWithEmailAndPassword(getAuth(), email.trim(), password);
+        if (fullName.trim()) {
+          const cu = getAuth().currentUser;
+          if (cu) { await updateProfile(cu, { displayName: fullName.trim() }); }
         }
+        // register-with-code first: provision/link coach server-side.
+        const registered = await registerFirebaseUserWithCoachCode(
+          getAuth().currentUser ?? credential.user,
+          normalizedCode,
+        );
+        await afterSessionActive(normalizedCode, false);
+        if (registered?.coachId) onCoachLinked?.();
       } catch (err: unknown) {
         const resolved = resolveAuthError(err, 'signup');
         console.error('[Auth] Sign-up error:', err);
         showToast(resolved.kind, resolved.title, resolved.message);
+        // Buffer onboarding data for later if sign-up didn't complete.
+        const onboarding = getOnboardingData();
+        if (onboarding) {
+          savePendingOnboarding(onboarding);
+        }
       } finally {
         setLoading(false);
       }
@@ -226,7 +196,7 @@ export function useSignInForm({
   };
 
   const toggleMode = () => setMode(mode === 'signin' ? 'signup' : 'signin');
-  const isLoaded = mode === 'signin' ? signInLoaded : signUpLoaded;
+  const isLoaded = true;
 
   return {
     email,

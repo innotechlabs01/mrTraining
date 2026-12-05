@@ -5,7 +5,7 @@ import { buildWsUrl, useWsSubscription } from '../useWsSubscription';
 const mockGetToken = jest.fn();
 const mockUseAuth = jest.fn();
 
-jest.mock('@clerk/clerk-expo', () => ({
+jest.mock('@infrastructure/auth/firebaseAuthHooks', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
@@ -93,14 +93,14 @@ describe('useWsSubscription', () => {
   });
 
   it('opens an authenticated WebSocket and subscribes to topic when signed in', async () => {
-    mockGetToken.mockResolvedValue('clerk-jwt-123');
+    mockGetToken.mockResolvedValue('firebase-jwt-123');
     mockUseAuth.mockReturnValue({ isSignedIn: true, getToken: mockGetToken });
 
     render(React.createElement(TestSubscriber, { topic: 'events' }));
     await act(async () => {});
 
     expect(mockWsInstances).toHaveLength(1);
-    expect(mockWsInstances[0].url).toBe('wss://api.example.com/ws?token=clerk-jwt-123');
+    expect(mockWsInstances[0].url).toBe('wss://api.example.com/ws?token=firebase-jwt-123');
 
     act(() => {
       mockWsInstances[0].onopen?.();

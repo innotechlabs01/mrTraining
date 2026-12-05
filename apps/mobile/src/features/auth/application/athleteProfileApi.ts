@@ -133,7 +133,7 @@ async function readRawProfile(queryClient: QueryClient): Promise<AthleteProfileR
   return fetchRawProfile();
 }
 
-/** `PUT /users/me` — identity update. Clerk is the source of truth for name. */
+/** `PUT /users/me` — identity update. Firebase is the source of truth for name. */
 export async function updateUserName(
   queryClient: QueryClient,
   input: { firstName: string; lastName: string },

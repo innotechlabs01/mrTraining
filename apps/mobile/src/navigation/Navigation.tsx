@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackScreenProps, NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ActivityIndicator, View } from 'react-native';
-import { useAuth, useUser } from '@clerk/clerk-expo';
+import { useFirebaseUser } from '../infrastructure/auth/FirebaseAuthProvider';
 import Constants from 'expo-constants';
 import { SplashScreen } from '../features/auth/presentation/screens/SplashScreen';
 import { OnboardingSlidersScreen } from '../features/auth/presentation/screens/OnboardingSlidersScreen';
@@ -14,6 +14,7 @@ import { OnboardingScreen, OnboardingData } from '../features/auth/presentation/
 import { AccessGate } from '../features/subscription/presentation/AccessGate';
 import { AthleteTabs } from './AthleteTabs';
 import { darkTheme } from '../shared/theme/navigationTheme';
+import { cacheCoachCodeFromUrl } from './coachCodeDeepLink';
 
 // --- Deep Linking ---
 function extractCodeFromUrl(url: string): string | null {
@@ -58,6 +59,9 @@ const linking = {
   },
   getStateFromPath(path: string) {
     const normalizedPath = path.replace('/--/', '/');
+    // `?coachCode=` deep link: cache it for transparent register-with-code
+    // after sign-in; keep normal routing (no re-ask).
+    cacheCoachCodeFromUrl(normalizedPath);
     const code = extractCodeFromUrl(normalizedPath);
     if (code) {
       return {
@@ -166,10 +170,10 @@ function OnboardingScreenWrapper({ navigation }: NativeStackScreenProps<RootStac
 
 // --- Root Navigator (single navigator, conditional screens) ---
 function RootNavigator() {
-  const { isSignedIn, isLoaded: authLoaded } = useAuth();
+  const { user, loaded: authLoaded } = useFirebaseUser();
+  const isSignedIn = !!user;
 
-  // Show loading while Clerk initializes/hydrates the session.
-  // useAuth().isLoaded is the correct gate for isSignedIn routing.
+  // Show loading while Firebase Auth initializes/hydrates the session.
   if (!authLoaded) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: darkTheme.colors.background }}>

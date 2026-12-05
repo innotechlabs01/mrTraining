@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -61,11 +61,15 @@ export function NotificationSettingsScreen() {
 
   const [toggles, setToggles] = useState<Preferences>(DEFAULT_PREFERENCES);
 
-  useEffect(() => {
+  // Sync toggles from server when preferences load/refetch; adjust during
+  // render instead of a synchronous setState inside an effect.
+  const [prevServerPrefs, setPrevServerPrefs] = useState(serverPrefs);
+  if (serverPrefs !== prevServerPrefs) {
+    setPrevServerPrefs(serverPrefs);
     if (serverPrefs) {
       setToggles(serverPrefs);
     }
-  }, [serverPrefs]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: savePreferences,

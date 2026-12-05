@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X, Copy, Check, Share2 } from 'lucide-react'
 import { useUser } from '@clerk/nextjs'
 import { coachApi } from '@/features/shared/api/client'
+import { buildCoachDownloadLink } from '@/features/coach/utils/coachInviteLink'
 
 interface InviteAthleteModalProps {
   isOpen: boolean
@@ -20,17 +21,22 @@ export function InviteAthleteModal({ isOpen, onClose }: InviteAthleteModalProps)
   useEffect(() => {
     if (isOpen && user) {
       setLoading(true)
-      coachApi.getProfile().then((profile) => {
-        setCoachCode(profile?.coach_code || profile?.coachCode || '')
+      coachApi.getProfile().then(async (profile) => {
+        const profileCode = profile?.coach_code || profile?.coachCode || ''
+        // T-001.4: store a link-only pending invite (pending_invites.coach_code)
+        // before sharing. Best-effort; link still works if this fails.
+        try {
+          const invite = await coachApi.createCoachCodePendingInvite()
+          setCoachCode(invite?.coachCode || profileCode)
+        } catch {
+          setCoachCode(profileCode)
+        }
       }).catch(() => {}).finally(() => setLoading(false))
     }
   }, [isOpen, user])
 
-  const webInviteUrl = process.env.NEXT_PUBLIC_WEB_INVITE_URL || 'https://mr-training.vercel.app/invite'
-
-  const inviteLink = coachCode
-    ? `${webInviteUrl}?code=${coachCode}`
-    : ''
+  // T-001.4: shareable download link `download?coachCode=<code>`.
+  const inviteLink = coachCode ? buildCoachDownloadLink(coachCode) : ''
 
   const handleCopy = async () => {
     if (!inviteLink) return

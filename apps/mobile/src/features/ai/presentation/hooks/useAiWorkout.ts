@@ -77,7 +77,8 @@ export function useAiWorkout(
   const [quality, setQuality] = useState<RepQuality | null>(null);
   const session = useSessionSummary(def.id, target);
 
-  const eng = useRef({
+  // Stable engine container: created once, mutated in place (not React state).
+  const [eng] = useState(() => ({
     scheduler: new FrameScheduler(12),
     rep: new RepEngine(),
     form: new FormEngine(),
@@ -85,12 +86,15 @@ export function useAiWorkout(
     coach: new CoachingEngine(),
     battery: new BatteryManager(),
     thermal: new ThermalManager(),
-  }).current;
+  }));
 
   const isCountingRef = useRef(isCounting);
-  isCountingRef.current = isCounting;
+  useEffect(() => {
+    isCountingRef.current = isCounting;
+  }, [isCounting]);
   const formScoreRef = useRef(50);
-  const statsRef = useRef({ js: 0, ai: 0, winStart: Date.now(), tempo: 0, latency: 0 });
+  // winStart 0 = unset; first frame seeds it with the current timestamp.
+  const statsRef = useRef({ js: 0, ai: 0, winStart: 0, tempo: 0, latency: 0 });
 
   const [debug, setDebug] = useState<DebugInfo>({
     fps: 0,
@@ -155,6 +159,7 @@ export function useAiWorkout(
     setHint(check.hint);
     setDebug((d) => ({ ...d, landmarks: pose.landmarks.length, confidence: maxVisibility(pose), spread: check.spread, framing: check.status, exercise: def.id }));
 
+    if (s.winStart === 0) s.winStart = nowMs;
     if (nowMs - s.winStart >= 1000) {
       const elapsed = nowMs - s.winStart;
       setDebug((d) => ({ ...d, fps: Math.round((s.js / elapsed) * 1000), aiFps: Math.round((s.ai / elapsed) * 1000), inferenceLatencyMs: s.latency }));
@@ -219,7 +224,8 @@ export function useAiWorkout(
 
   const executionExerciseId = options?.executionExerciseId;
   useEffect(() => {
-    if (session.completed) {
+    if (!session.completed) return;
+    (async () => {
       setIsCounting(false);
       void persistSessionSummary(session.summary);
       setDebug((d) => ({ ...d, reps: session.summary.completed }));
@@ -233,7 +239,7 @@ export function useAiWorkout(
           completedReps: session.summary.completed,
         });
       }
-    }
+    })();
   }, [session.completed, session.summary, exerciseId, executionExerciseId]);
 
   return { status, hint, repCount, target, quality, isCounting, debug, onFrame, startCountdown, stop, sessionCompleted: session.completed, summary: session.summary };

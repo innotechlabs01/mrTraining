@@ -51,6 +51,11 @@ function mapToUpNextExercise(ex: Exercise, prescription?: PrescriptionItem): UpN
   };
 }
 
+/** Record the encoded GPS polyline on the current exercise for completion. */
+function applyActualGpsRoute(exercise: { actualGpsRoute?: string | null }, route: string): void {
+  exercise.actualGpsRoute = route;
+}
+
 export function WorkoutExecutionScreen({ route, navigation }: Props) {
   const { sessionId, workoutId } = route.params;
   const vm = useWorkoutExecution({ sessionId, workoutId, navigation });
@@ -79,7 +84,7 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
     if (!vm.currentExercise || points.length < 2) return;
     try {
       const coords = points.map((p) => [p.latitude, p.longitude] as [number, number]);
-      vm.currentExercise.actualGpsRoute = polyline.encode(coords);
+      applyActualGpsRoute(vm.currentExercise, polyline.encode(coords));
     } catch {
       // ignore encoding error
     }
@@ -105,15 +110,17 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
     }
 
     if (reached) {
-      setIntervalCompleted(true);
-      if (currentIntervalIndex >= intervals.length - 1) {
-        // Last interval done — let the screen finish normally
-        return;
-      }
-      setCurrentIntervalIndex((i) => i + 1);
-      setElapsedSeconds(0);
-      setElapsedDistanceKm(0);
-      setIntervalCompleted(false);
+      (async () => {
+        setIntervalCompleted(true);
+        if (currentIntervalIndex >= intervals.length - 1) {
+          // Last interval done — let the screen finish normally
+          return;
+        }
+        setCurrentIntervalIndex((i) => i + 1);
+        setElapsedSeconds(0);
+        setElapsedDistanceKm(0);
+        setIntervalCompleted(false);
+      })();
     }
   }, [
     currentInterval,

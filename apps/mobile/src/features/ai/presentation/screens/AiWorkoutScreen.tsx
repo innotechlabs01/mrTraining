@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, type TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, useCameraDevice, useCameraPermission, useFrameOutput } from 'react-native-vision-camera';
@@ -17,9 +17,15 @@ const { colors, spacing, typography, radius } = tokens;
 
 function Countdown({ active }: { active: boolean }): React.JSX.Element | null {
   const [n, setN] = useState(3);
-  useEffect(() => {
-    if (!active) return () => undefined;
+  const [prevActive, setPrevActive] = useState(active);
+  // Reset the countdown whenever it is (re)activated; adjust during render
+  // instead of a synchronous setState inside an effect.
+  if (active !== prevActive) {
+    setPrevActive(active);
     setN(3);
+  }
+  useEffect(() => {
+    if (!active) return;
     const id = setInterval(() => setN((v) => (v > 1 ? v - 1 : 0)), 1000);
     return () => clearInterval(id);
   }, [active]);
@@ -76,9 +82,9 @@ export function AiWorkoutScreen({
   const device = useCameraDevice('back');
   const { hasPermission, requestPermission } = useCameraPermission();
   const [counting, setCounting] = useState(false);
-  const runtimeRef = useRef(new MediaPipePoseRuntime());
+  const [runtime] = useState(() => new MediaPipePoseRuntime());
   const aiOptions = useMemo(() => (exerciseDbId ? { executionExerciseId: exerciseDbId } : {}), [exerciseDbId]);
-  const ai = useAiWorkout(exerciseId, target, runtimeRef.current, aiOptions);
+  const ai = useAiWorkout(exerciseId, target, runtime, aiOptions);
   const verdict = ai.quality ? verdictForQuality(ai.quality) : null;
   const posBadge = positionStatusBadge(ai.status, ai.hint);
 

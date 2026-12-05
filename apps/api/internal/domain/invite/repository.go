@@ -14,4 +14,17 @@ type Repository interface {
 	GetCoachIDByAthleteID(ctx context.Context, athleteID string) (string, error)
 	// CreatePendingInvite stores a clerk-issued invitation for a coach.
 	CreatePendingInvite(ctx context.Context, inv *PendingInvite) error
+	// UpsertCoachCodeInvite stores a link-only pending invite keyed by
+	// coach_code (T-001.4 web download link). Re-generating the link resets
+	// status to 'pending' and refreshes expiry. No Clerk invitation, no email.
+	UpsertCoachCodeInvite(ctx context.Context, inv *PendingInvite) error
+	// FindPendingInviteByCoachCode returns the pending, not-expired invite
+	// matching coach_code (case-insensitive). Returns (nil, nil) when no
+	// pending invite matches or it has expired.
+	FindPendingInviteByCoachCode(ctx context.Context, coachCode string) (*PendingInvite, error)
+	// LinkAthleteToCoach atomically inserts an active primary
+	// coach_athlete_links row (ON CONFLICT (coach_id, athlete_id) DO NOTHING)
+	// and, when acceptedInviteID is non-empty, marks that pending invite
+	// accepted. Runs in a single transaction.
+	LinkAthleteToCoach(ctx context.Context, coachID, athleteID, acceptedInviteID string) error
 }

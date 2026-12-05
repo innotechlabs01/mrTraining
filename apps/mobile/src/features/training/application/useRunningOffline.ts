@@ -212,7 +212,9 @@ export function useRunningOffline(): UseRunningOfflineResult {
       }
     });
     // También intentar flush al montar (cubre cola dejada por sesión previa).
-    void syncQueue();
+    (async () => {
+      await syncQueue();
+    })();
     return () => unsubscribe();
   }, [syncQueue]);
 

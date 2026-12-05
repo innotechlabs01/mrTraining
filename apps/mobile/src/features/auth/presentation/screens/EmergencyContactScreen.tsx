@@ -2,7 +2,7 @@
  * EmergencyContactScreen — single field to update the athlete's emergency
  * contact. Same layout and guardrails as NotificationSettingsScreen.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { colors, spacing, typography } from '../../../../shared/theme/tokens';
@@ -22,9 +22,13 @@ export function EmergencyContactScreen() {
   const [contact, setContact] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  // Sync local input when the profile loads/changes; adjust during render
+  // instead of a synchronous setState inside an effect.
+  const [prevProfile, setPrevProfile] = useState(profile);
+  if (profile !== prevProfile) {
+    setPrevProfile(profile);
     setContact(profile?.emergency_contact ?? '');
-  }, [profile]);
+  }
 
   const trimmed = contact.trim();
 

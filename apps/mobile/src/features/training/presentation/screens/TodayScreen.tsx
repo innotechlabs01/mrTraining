@@ -37,7 +37,7 @@ import {
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { useUser } from '@clerk/clerk-expo';
+import { useUser } from '@infrastructure/auth/firebaseAuthHooks';
 import { useQuery } from '@tanstack/react-query';
 
 import { useStreak } from '../../../gamification/hooks';

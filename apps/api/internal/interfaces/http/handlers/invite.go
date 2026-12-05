@@ -40,10 +40,30 @@ func NewInviteHandler(service *inviteapp.Service, userService *userapp.Service, 
 
 // AcceptInvite handles POST /invites/accept.
 // Links the authenticated athlete to the coach referenced by the invite code.
+//
+// Security (F1): RequireAuth (already applied by the route group) plus a
+// verified Firebase ID token with a verified email. Clerk-authenticated
+// callers cannot accept invites.
+// Security (F2): the invite email must match the authenticated verified email
+// (case-insensitive); the athlete id is always the token-derived id, never
+// caller-supplied; invalid/expired/mismatched invites are non-blocking.
 func (h *InviteHandler) AcceptInvite(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	if userID == "" {
 		return appresponse.Error(c, fiber.StatusUnauthorized, "user not authenticated")
+	}
+
+	// F1: require a verified Firebase ID token with a verified email.
+	identity := middleware.GetFirebaseIdentity(c)
+	if identity == nil {
+		return appresponse.Error(c, fiber.StatusForbidden, "verified Firebase ID token required")
+	}
+	email := strings.TrimSpace(identity.Email)
+	if email == "" {
+		return appresponse.Error(c, fiber.StatusForbidden, "verified email claim required")
+	}
+	if !identity.EmailVerified {
+		return appresponse.Error(c, fiber.StatusForbidden, "email not verified")
 	}
 
 	var req dto.AcceptInviteRequest
@@ -51,7 +71,7 @@ func (h *InviteHandler) AcceptInvite(c *fiber.Ctx) error {
 		return appresponse.Error(c, fiber.StatusBadRequest, "invalid request body")
 	}
 
-	result, err := h.service.AcceptInvite(middleware.RequestContext(c), req.Code, userID)
+	result, err := h.service.AcceptInvite(middleware.RequestContext(c), req.Code, userID, email)
 	if err != nil {
 		return appresponse.Error(c, fiber.StatusBadRequest, err.Error())
 	}
@@ -154,6 +174,46 @@ func (h *InviteHandler) CoachInvite(c *fiber.Ctx) error {
 		"success":      true,
 		"invitationId": clerkInvID,
 		"email":        email,
+	})
+}
+
+// CoachPendingInvite handles POST /coach/pending-invites.
+// Authenticated coach generates a shareable download link: stores a
+// link-only pending invite in pending_invites.coach_code (status 'pending',
+// expiring) keyed by the coach's own coach_code. No Clerk invitation, no email.
+// Idempotent: re-generating resets status and refreshes expiry.
+func (h *InviteHandler) CoachPendingInvite(c *fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return appresponse.Error(c, fiber.StatusUnauthorized, "user not authenticated")
+	}
+
+	coachID := middleware.GetCoachID(c)
+	if coachID == "" {
+		coachID = userID
+	}
+
+	coach, err := h.userService.GetCoachByID(middleware.RequestContext(c), coachID)
+	if err != nil {
+		return appresponse.Error(c, fiber.StatusNotFound, "coach not found")
+	}
+
+	coachCode := strings.ToUpper(strings.TrimSpace(coach.CoachCode))
+	if coachCode == "" {
+		return appresponse.Error(c, fiber.StatusBadRequest, "coach has no coach_code")
+	}
+
+	// Link-only pending invites expire after 7 days.
+	expiresAt := time.Now().Add(7 * 24 * time.Hour).Format(time.RFC3339)
+	if err := h.service.CreateCoachCodeInvite(middleware.RequestContext(c), coachID, coachCode, expiresAt); err != nil {
+		return appresponse.Error(c, fiber.StatusInternalServerError, "failed to save invite")
+	}
+
+	return appresponse.Success(c, fiber.Map{
+		"success":   true,
+		"coachCode": coachCode,
+		"status":    "pending",
+		"expiresAt": expiresAt,
 	})
 }
 

@@ -200,13 +200,15 @@ export function MembershipScreen() {
     rawMembership?.currentPeriodStart ?? data?.currentPeriodStart ?? null;
   const effectiveCurrentPeriodEnd =
     rawMembership?.currentPeriodEnd ?? data?.currentPeriodEnd ?? null;
+  // Stable reference timestamp for render-pure date math (React purity).
+  const [nowMs] = useState(() => Date.now());
   // Days until the period ends (client-side — the API does not send this).
   const daysRemaining = (() => {
     if (rawMembership?.daysRemaining != null) return rawMembership.daysRemaining;
     if (!effectiveCurrentPeriodEnd) return data?.daysRemaining ?? null;
     const end = new Date(effectiveCurrentPeriodEnd);
     if (Number.isNaN(end.getTime())) return null;
-    return Math.ceil((end.getTime() - Date.now()) / 86_400_000);
+    return Math.ceil((end.getTime() - nowMs) / 86_400_000);
   })();
   const payments = paymentsData ?? data?.payments ?? [];
   // Payable when the Go API says the membership is past_due / expired (the
@@ -216,7 +218,7 @@ export function MembershipScreen() {
   const dueDatePassed = (() => {
     if (!effectiveDueDate) return false;
     const due = new Date(effectiveDueDate);
-    return !Number.isNaN(due.getTime()) && due.getTime() < Date.now();
+    return !Number.isNaN(due.getTime()) && due.getTime() < nowMs;
   })();
   const hasPaidPlanAssigned = (effectivePlanPrice ?? 0) > 0;
   const appFeeCop = statusData?.coachSkipped ? 0 : (statusData?.mobileAppFeeCop ?? 3000);

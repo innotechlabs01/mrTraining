@@ -47,7 +47,9 @@ export function MorningCheckinCard() {
   }, []);
 
   useEffect(() => {
-    void load();
+    (async () => {
+      await load();
+    })();
   }, [load]);
 
   const submit = async (readiness: number) => {

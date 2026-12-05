@@ -7,6 +7,8 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,15 +17,23 @@ import (
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 
+	firebase "firebase.google.com/go/v4"
+	"google.golang.org/api/option"
+
+	"github.com/innotechlabs01/mr-training-api/internal/application/authregister"
 	runningapp "github.com/innotechlabs01/mr-training-api/internal/application/running"
+	userapp "github.com/innotechlabs01/mr-training-api/internal/application/user"
 	athleteConsumer "github.com/innotechlabs01/mr-training-api/internal/athlete"
 	"github.com/innotechlabs01/mr-training-api/internal/config"
+	domainuser "github.com/innotechlabs01/mr-training-api/internal/domain/user"
 	"github.com/innotechlabs01/mr-training-api/internal/handlers"
 	cacheinfrastructure "github.com/innotechlabs01/mr-training-api/internal/infrastructure/cache"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/database"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/infisical"
+	inviteinfrastructure "github.com/innotechlabs01/mr-training-api/internal/infrastructure/invite"
 	natsInfra "github.com/innotechlabs01/mr-training-api/internal/infrastructure/nats"
 	"github.com/innotechlabs01/mr-training-api/internal/infrastructure/realtime"
+	userinfra "github.com/innotechlabs01/mr-training-api/internal/infrastructure/user"
 	httphandlers "github.com/innotechlabs01/mr-training-api/internal/interfaces/http/handlers"
 	"github.com/innotechlabs01/mr-training-api/internal/interfaces/http/routes"
 	"github.com/innotechlabs01/mr-training-api/internal/logger"
@@ -34,7 +44,7 @@ import (
 )
 
 // Version is set at build time via ldflags.
-var Version = "0.0.4"
+var Version = "0.0.5"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -116,6 +126,51 @@ func main() {
 	} else {
 		log.Warn("no database URL configured, running without database")
 	}
+
+	// Initialize Firebase Auth (mobile) if service account credentials are configured.
+	var firebaseEnabled bool
+	if cfg.FirebaseProjectID != "" && cfg.FirebaseClientEmail != "" && cfg.FirebasePrivateKey != "" {
+		fctx := context.Background()
+		creds := map[string]interface{}{
+			"type":         "service_account",
+			"project_id":   cfg.FirebaseProjectID,
+			"private_key":  cfg.FirebasePrivateKey,
+			"client_email": cfg.FirebaseClientEmail,
+		}
+		credJSON, jerr := json.Marshal(creds)
+		if jerr != nil {
+			log.Error("failed to marshal firebase credentials", zap.Error(jerr))
+		} else {
+			app, ferr := firebase.NewApp(fctx, &firebase.Config{ProjectID: cfg.FirebaseProjectID}, option.WithCredentialsJSON(credJSON))
+			if ferr != nil {
+				log.Error("failed to initialize firebase app", zap.Error(ferr))
+			} else {
+				authClient, acerr := app.Auth(fctx)
+				if acerr != nil {
+					log.Error("failed to initialize firebase auth client", zap.Error(acerr))
+				} else {
+					middleware.SetFirebaseAuth(authClient)
+					// Firebase-authenticated users are resolved against users.firebase_uid;
+					// unknown Firebase UIDs are just-in-time provisioned (users upsert
+					// before user_identities) instead of returning 401 "user not found".
+					// See T-001.11. Clerk fallback is unaffected.
+					userService := userapp.NewService(userinfra.NewRepository(stdlibDB), nil)
+					middleware.SetUserResolver(func(ctx context.Context, identity middleware.FirebaseIdentity) (string, string, error) {
+						return userService.ResolveFirebaseUser(ctx, domainuser.FirebaseProfile{
+							FirebaseUID:   identity.FirebaseUID,
+							Email:         identity.Email,
+							Name:          identity.Name,
+							EmailVerified: identity.EmailVerified,
+							Provider:      identity.Provider,
+							ProviderID:    identity.ProviderID,
+						})
+					})
+					firebaseEnabled = true
+					log.Info("firebase auth initialized")
+				}
+			}
+		}
+	}
 	metrics.RegisterDefaultCollectors()
 
 	// Initialize Redis (cache + distributed rate limit + shared role cache, fail-open).
@@ -193,10 +248,43 @@ func main() {
 	pub.Get("/landing", middleware.Cache(time.Hour, "landing"), httphandlers.HandlerGetLanding(stdlibDB))
 	pub.Post("/landing/contact", httphandlers.HandlerInsertLandingContact(stdlibDB))
 
-	// Protected API group (Clerk auth).
+	// Public registration-with-code (T-001.12): registered BEFORE the
+	// RequireAuth middleware on the /api/v1 group so it stays public; an
+	// optional bearer token still authenticates an authenticated coach caller.
+	registerWithCodeHandler := httphandlers.NewRegisterWithCodeHandler(
+		authregister.NewService(
+			userinfra.NewRepository(stdlibDB),
+			inviteinfrastructure.NewRepository(stdlibDB),
+		),
+	)
+	routes.RegisterPublicAuthRoutes(server.App, registerWithCodeHandler, cfg.ClerkSecretKey)
+
+	// Protected API group (Clerk or Firebase auth).
 	var wiring RouteWiringResult
-	if cfg.ClerkSecretKey != "" {
+	if cfg.ClerkSecretKey != "" || firebaseEnabled {
 		api := server.App.Group("/api/v1")
+
+		// Security T-001.21: enforce Clerk users.is_active=1 and set the RLS
+		// user context (app.current_user_id) on every authenticated request.
+		// Both are no-ops when stdlibDB is nil (no database configured).
+		if stdlibDB != nil {
+			middleware.SetClerkActiveChecker(func(ctx context.Context, userID string) (bool, error) {
+				var isActive bool
+				err := stdlibDB.QueryRowContext(ctx, `SELECT is_active FROM users WHERE id = $1`, userID).Scan(&isActive)
+				if errors.Is(err, sql.ErrNoRows) {
+					return false, nil
+				}
+				if err != nil {
+					return false, err
+				}
+				return isActive, nil
+			})
+			middleware.SetCurrentUserIDSetter(func(ctx context.Context, userID string) error {
+				_, err := stdlibDB.ExecContext(ctx, `SELECT set_config('app.current_user_id', $1, true)`, userID)
+				return err
+			})
+		}
+
 		api.Use(middleware.RequireAuth(cfg.ClerkSecretKey))
 		wiring = registerProtectedRoutesWithDeps(ctx, server.App, api, pub, cfg, db, log, RouteRuntimeDeps{
 			Publisher: busPub,
