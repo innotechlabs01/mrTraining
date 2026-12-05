@@ -34,15 +34,6 @@ export function CoachScheduleModal({ visible, coachId, athleteName, onScheduled,
   const [fetching, setFetching] = useState(false);
   const [bookedAppointment, setBookedAppointment] = useState<AppointmentInfo | null>(null);
 
-  useEffect(() => {
-    if (visible) {
-      setBookedAppointment(null);
-      setSelectedSlot(null);
-      setSelectedDate('');
-      fetchAvailability();
-    }
-  }, [visible, coachId]);
-
   const fetchAvailability = async () => {
     setFetching(true);
     try {
@@ -56,6 +47,16 @@ export function CoachScheduleModal({ visible, coachId, athleteName, onScheduled,
       setFetching(false);
     }
   };
+
+  useEffect(() => {
+    if (!visible) return;
+    (async () => {
+      setBookedAppointment(null);
+      setSelectedSlot(null);
+      setSelectedDate('');
+      await fetchAvailability();
+    })();
+  }, [visible, coachId]);
 
   // Generate next 14 days
   const getUpcomingDays = () => {

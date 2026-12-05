@@ -13,7 +13,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AthleteTabParamList } from '../../../../navigation/AthleteTabs';
 import type { RootStackParamList } from '../../../../navigation/Navigation';
-import { useAuth, useUser } from '@clerk/clerk-expo';
+import { useAuth, useUser } from '@infrastructure/auth/firebaseAuthHooks';
 import { colors, spacing, typography, radius } from '../../../../shared/theme/tokens';
 import {
   LockIcon,
@@ -82,7 +82,7 @@ export function ProfileScreen() {
       {
         text: t.signOutLabel,
         style: 'destructive',
-        // Unregister the push token while the Clerk session token is still valid.
+        // Unregister the push token while the Firebase session token is still valid.
         onPress: () => {
           void unregisterPushToken().finally(() => signOut());
         },

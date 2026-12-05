@@ -1,14 +1,14 @@
 /**
- * Centralized Clerk error mapping — single source of truth for
- * translating Clerk API errors into user-facing copy + recovery actions.
+ * Centralized auth error mapping — single source of truth for
+ * translating Firebase Auth errors into user-facing copy + recovery actions.
  *
  * Usage:
- *   const resolved = resolveClerkError(err);
+ *   const resolved = resolveAuthError(err);
  *   showToast(resolved.kind, resolved.title, resolved.message);
  *   if (resolved.shouldSignOut) await signOut();
  */
 
-export type ClerkErrorResolution = {
+export type AuthErrorResolution = {
   /** Toast kind for showToast. */
   kind: 'error' | 'info' | 'success';
   /** Toast title. */
@@ -21,7 +21,7 @@ export type ClerkErrorResolution = {
   shouldOfferReset: boolean;
 };
 
-type ClerkErrorShape = {
+type AuthErrorShape = {
   errors?: Array<{
     code?: string;
     message?: string;
@@ -34,23 +34,23 @@ const FALLBACK_SIGN_UP = 'No se pudo crear la cuenta. Intenta de nuevo.';
 const FALLBACK_GENERIC = 'Ocurrió un error. Intenta de nuevo.';
 
 function firstCode(err: unknown): string | null {
-  const clerkErr = err as ClerkErrorShape;
-  return clerkErr?.errors?.[0]?.code ?? null;
+  const authErr = err as AuthErrorShape;
+  return authErr?.errors?.[0]?.code ?? null;
 }
 
 function firstMessage(err: unknown): string | null {
-  const clerkErr = err as ClerkErrorShape;
-  return clerkErr?.errors?.[0]?.longMessage ?? clerkErr?.errors?.[0]?.message ?? null;
+  const authErr = err as AuthErrorShape;
+  return authErr?.errors?.[0]?.longMessage ?? authErr?.errors?.[0]?.message ?? null;
 }
 
 /**
- * Resolve a Clerk sign-in/sign-up/reset error into display copy + actions.
- * `fallback` picks the default message when Clerk sends no usable text.
+ * Resolve an auth sign-in/sign-up/reset error into display copy + actions.
+ * `fallback` picks the default message when no usable error text is provided.
  */
 export function resolveAuthError(
   err: unknown,
   context: 'signin' | 'signup' | 'reset' = 'signin',
-): ClerkErrorResolution {
+): AuthErrorResolution {
   const fallback =
     context === 'signin'
       ? FALLBACK_SIGN_IN
@@ -58,7 +58,7 @@ export function resolveAuthError(
         ? FALLBACK_SIGN_UP
         : FALLBACK_GENERIC;
 
-  const base: ClerkErrorResolution = {
+  const base: AuthErrorResolution = {
     kind: 'error',
     title: 'Error',
     message: (err instanceof Error && err.message) || fallback,
@@ -67,7 +67,7 @@ export function resolveAuthError(
   };
 
   const code = firstCode(err);
-  const clerkMessage = firstMessage(err);
+  const authMessage = firstMessage(err);
 
   switch (code) {
     case 'form_password_pwned':
@@ -81,7 +81,7 @@ export function resolveAuthError(
     case 'form_password_incorrect':
       return {
         ...base,
-        message: clerkMessage ?? 'Contraseña incorrecta. Intenta de nuevo.',
+        message: authMessage ?? 'Contraseña incorrecta. Intenta de nuevo.',
       };
     case 'session_exists':
       return {
@@ -93,12 +93,12 @@ export function resolveAuthError(
     case 'form_identifier_not_found':
       return {
         ...base,
-        message: clerkMessage ?? 'No encontramos una cuenta con ese correo.',
+        message: authMessage ?? 'No encontramos una cuenta con ese correo.',
       };
     case 'form_code_incorrect':
       return {
         ...base,
-        message: clerkMessage ?? 'Código incorrecto. Revisa tu correo.',
+        message: authMessage ?? 'Código incorrecto. Revisa tu correo.',
       };
     case '429':
       return {

@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-import { getClerkToken, refreshClerkToken } from '../auth/clerk';
+import { getAuthToken, refreshAuthToken } from '../auth/firebaseAuth';
 import Constants from 'expo-constants';
 import {
   CircuitBreaker,
@@ -141,7 +141,7 @@ export const setupAuthInterceptor = (
     breaker.allow();
 
     if (!resilientConfig._retry) {
-      const token = await getClerkToken();
+      const token = await getAuthToken();
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -202,7 +202,7 @@ export const setupAuthInterceptor = (
             ? failedAuthHeader.replace('Bearer ', '')
             : '';
 
-        const freshToken = await refreshClerkToken();
+        const freshToken = await refreshAuthToken();
         if (freshToken && freshToken !== failedToken && originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${freshToken}`;
           // If this retry still returns 401, _retry is set — we reject, no loop.

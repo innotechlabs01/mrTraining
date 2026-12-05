@@ -1,0 +1,13 @@
+appId: com.innotechlabssas.mrtraining.qa
+name: QA app launch smoke test
+tags:
+  - mobile
+  - smoke
+  - qa
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Iniciar sesión|Omitir onboarding"
+    timeout: 60000
+- takeScreenshot: qa_smoke_launch

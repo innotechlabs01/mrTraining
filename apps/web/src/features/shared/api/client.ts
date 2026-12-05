@@ -281,6 +281,14 @@ export const coachApi = {
       body: JSON.stringify(data),
     }),
 
+  // T-001.4: store a link-only pending invite for the shareable
+  // `download?coachCode=` link. Go API: POST /api/v1/coach/pending-invites.
+  createCoachCodePendingInvite: () =>
+    goFetch<{ success: boolean; coachCode: string; status: string; expiresAt: string }>(
+      '/api/v1/coach/pending-invites',
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+
   // Coach view of athlete's running data
   getAthleteRunningSessions: (
     athleteId: string,

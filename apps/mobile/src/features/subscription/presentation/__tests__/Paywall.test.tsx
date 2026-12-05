@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { View, Text } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 import { Paywall } from '../Paywall';
 
 describe('Paywall', () => {
@@ -45,8 +45,6 @@ describe('Paywall', () => {
     const onPurchaseComplete = jest.fn();
     const { getByText } = render(<Paywall onPurchaseComplete={onPurchaseComplete} />);
 
-    // eslint-disable-next-line @testing-library/no-node-access
-    const { fireEvent } = require('@testing-library/react-native');
     fireEvent.press(getByText('Ver membresía y activar'));
 
     expect(onPurchaseComplete).toHaveBeenCalledTimes(1);

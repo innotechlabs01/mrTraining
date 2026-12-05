@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@infrastructure/auth/firebaseAuthHooks';
 import { GO_API_URL } from '../../infrastructure/api/client';
 
 export type WsMessage = {
@@ -8,7 +8,7 @@ export type WsMessage = {
 };
 
 /**
- * Build an authenticated WebSocket URL from an HTTP(S) base URL and Clerk JWT.
+ * Build an authenticated WebSocket URL from an HTTP(S) base URL and Firebase ID token.
  * Returns null if the base URL or token is empty.
  */
 export function buildWsUrl(baseUrl: string, token: string | null | undefined): string | null {

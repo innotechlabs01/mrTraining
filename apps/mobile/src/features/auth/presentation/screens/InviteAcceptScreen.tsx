@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet, Pressable, TextInput } from 'react-native';
-import { useAuth } from '@clerk/clerk-expo';
+import { useAuth } from '@infrastructure/auth/firebaseAuthHooks';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -28,13 +28,17 @@ export function InviteAcceptScreen() {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const acceptInFlightRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    const routeCode = route.params?.code;
+  // Sync code from the deep-link route param; adjust during render instead
+  // of a synchronous setState inside an effect.
+  const routeCode = route.params?.code;
+  const [prevRouteCode, setPrevRouteCode] = useState(routeCode);
+  if (routeCode !== prevRouteCode) {
+    setPrevRouteCode(routeCode);
     if (routeCode) {
       setCode(routeCode);
       setManualCode(routeCode);
     }
-  }, [route.params]);
+  }
 
   // Cleanup timeout on unmount
   useEffect(() => {

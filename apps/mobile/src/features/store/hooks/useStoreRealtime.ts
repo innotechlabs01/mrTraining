@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { GO_API_URL } from '../../../infrastructure/api/client';
-import { getClerkToken } from '../../../infrastructure/auth/clerk';
+import { getAuthToken } from '../../../infrastructure/auth/firebaseAuth';
 
 export function useStoreRealtime() {
   const queryClient = useQueryClient();
@@ -16,7 +16,7 @@ export function useStoreRealtime() {
       const wsBase = base.replace(/^http/, 'ws');
 
       try {
-        const token = await getClerkToken();
+        const token = await getAuthToken();
         if (closedRef.current || !token) return;
 
         wsRef.current = new WebSocket(`${wsBase}/ws?token=${encodeURIComponent(token)}`);

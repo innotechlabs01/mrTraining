@@ -8,7 +8,7 @@ import { PrimaryButton } from '../../../../shared/components/ui/PrimaryButton';
 import { ListCard } from '../../../../shared/components/ui/ListCard';
 import { AlertBanner } from '../../../../shared/components/ui/AlertBanner';
 import { showToast } from '../../../../shared/components/ui/Toast';
-import { useClerkAuth } from '../../hooks/useClerkAuth';
+import { useFirebaseAuth } from '../../hooks/useFirebaseAuth';
 import { getMembershipStatus, getAvailablePlans, type Plan } from '../../services/membershipService';
 import { texts } from '../../../../shared/i18n/texts';
 
@@ -21,18 +21,10 @@ type Props = {
 };
 
 export function MembershipCheckScreen({ navigation }: Props) {
-  const { user, isLoading, isAuthenticated } = useClerkAuth();
+  const { user, isLoading, isAuthenticated } = useFirebaseAuth();
   const [status, setStatus] = useState<'loading' | 'active' | 'no_membership' | 'error'>('loading');
   const [plans, setPlans] = useState<Plan[]>([]);
   const [hasCoachLink, setHasCoachLink] = useState(true);
-
-  useEffect(() => {
-    if (!isAuthenticated || !user?.id) {
-      navigation.replace('Auth');
-      return;
-    }
-    checkMembership();
-  }, [isAuthenticated, user?.id, navigation]);
 
   const checkMembership = useCallback(async () => {
     setStatus('loading');
@@ -65,6 +57,16 @@ export function MembershipCheckScreen({ navigation }: Props) {
       showToast('error', 'Error', err instanceof Error ? err.message : 'No se pudo verificar tu estado');
     }
   }, [user?.id, navigation]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      navigation.replace('Auth');
+      return;
+    }
+    (async () => {
+      await checkMembership();
+    })();
+  }, [isAuthenticated, user?.id, navigation, checkMembership]);
 
   if (isLoading || !isAuthenticated) {
     return (

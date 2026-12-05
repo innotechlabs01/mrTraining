@@ -97,7 +97,7 @@ export async function registerForPushNotifications(): Promise<string | null> {
 
 /**
  * Deactivate this device's push token on the backend (DELETE /devices/:id).
- * Best-effort — call BEFORE Clerk sign-out so the auth token is still valid.
+ * Best-effort — call BEFORE Firebase sign-out so the auth token is still valid.
  */
 export async function unregisterPushToken(): Promise<void> {
   const deviceId = mmkv.getString(PUSH_DEVICE_ID_KEY);

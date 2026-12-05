@@ -88,7 +88,9 @@ export function AllyCatalogScreen() {
   }, []);
 
   React.useEffect(() => {
-    loadCatalog();
+    (async () => {
+      await loadCatalog();
+    })();
   }, [loadCatalog]);
 
   const handleBuyProduct = async (product: AllyProduct) => {
@@ -108,11 +110,13 @@ export function AllyCatalogScreen() {
 
   const handleReserveService = async (service: AllyService) => {
     try {
+      const startsAt = new Date();
+      const endsAt = new Date(startsAt.getTime() + 3600000);
       await createReservation({
         allyId: service.allyId,
         serviceId: service.id,
-        startsAt: new Date().toISOString(),
-        endsAt: new Date(Date.now() + 3600000).toISOString(),
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
       });
       Alert.alert(t.reserveSuccess, t.reserveSuccessBody);
     } catch (err: unknown) {

@@ -14,7 +14,7 @@
  * source of truth). No new contract.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Linking,
   StyleSheet,
@@ -82,8 +82,11 @@ export function ExercisesScreen({}: Props) {
     return ids;
   }, [favoritesData]);
 
-  useMemo(() => {
-    setFavoriteIds(exerciseFavoriteIds);
+  // Hydrate local favorite set from server favorites (workout type = exercise).
+  useEffect(() => {
+    (async () => {
+      setFavoriteIds(exerciseFavoriteIds);
+    })();
   }, [exerciseFavoriteIds]);
 
   const filtered = useMemo(() => {

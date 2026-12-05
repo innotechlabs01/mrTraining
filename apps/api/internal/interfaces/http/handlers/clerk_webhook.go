@@ -45,7 +45,7 @@ type userProvisioner interface {
 // Clerk webhook handler for athlete provisioning via coach code.
 type inviteLinker interface {
 	GetByCode(ctx context.Context, code string) (*invite.Invite, error)
-	AcceptInvite(ctx context.Context, code, athleteID string) (*invite.AcceptResult, error)
+	AcceptInvite(ctx context.Context, code, athleteID, authenticatedEmail string) (*invite.AcceptResult, error)
 }
 
 // publicMetadataWriter is the port used to mirror role metadata into Clerk's
@@ -384,7 +384,7 @@ func (h *ClerkWebhookHandler) provisionAthlete(ctx context.Context, userID, emai
 	}
 
 	// Link coach → athlete (idempotent). AcceptInvite returns the coach name.
-	result, err := h.inviteService.AcceptInvite(ctx, coachCode, userID)
+	result, err := h.inviteService.AcceptInvite(ctx, coachCode, userID, email)
 	if err != nil {
 		return fmt.Errorf("link athlete to coach: %w", err)
 	}

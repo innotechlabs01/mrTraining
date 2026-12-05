@@ -131,9 +131,10 @@ export function useWorkoutExecution({ sessionId, workoutId, navigation }: UseWor
 
   // Trigger PR celebration when workout completes with PRs
   useEffect(() => {
-    if (completed && completedPrs.length > 0) {
+    if (!(completed && completedPrs.length > 0)) return;
+    (async () => {
       setShowPrAnimation(true);
-    }
+    })();
   }, [completed, completedPrs]);
 
   const handleNext = async () => {

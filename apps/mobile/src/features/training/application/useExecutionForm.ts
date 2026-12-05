@@ -48,11 +48,13 @@ export function useExecutionForm({
 
   // Reset form analysis when exercise changes.
   useEffect(() => {
-    setFormScore(0);
-    setFormMetrics(DEFAULT_FORM_METRICS);
-    setFormFeedback(null);
-    setFormQuality(null);
-    setCurrentReps(0);
+    (async () => {
+      setFormScore(0);
+      setFormMetrics(DEFAULT_FORM_METRICS);
+      setFormFeedback(null);
+      setFormQuality(null);
+      setCurrentReps(0);
+    })();
   }, [currentExerciseIndex]);
 
   // Consume a pending AI form-check result for the current exercise. This revives
@@ -60,33 +62,37 @@ export function useExecutionForm({
   const pendingResult = useFormSessionStore((s) => s.lastResult);
   useEffect(() => {
     if (!currentExercise || !pendingResult) return;
-    const result = takeFormSessionResult(currentExercise.id);
-    if (!result) return;
-    setFormScore(result.score);
-    setFormMetrics(result.metrics);
-    setFormQuality(result.quality);
-    if (typeof result.completedReps === 'number' && result.completedReps > 0) {
-      setCurrentReps(result.completedReps);
-      setRepsInput(String(result.completedReps));
-    }
-    setFormFeedback(
-      result.quality === 'GOOD'
-        ? 'Excelente técnica y rango de movimiento validados por IA.'
-        : result.quality === 'REGULAR'
-          ? 'Técnica media (amarillo): controla la estabilidad y profundidad.'
-          : 'Técnica a mejorar: cuida tu postura y profundidad en la siguiente serie.',
-    );
+    (async () => {
+      const result = takeFormSessionResult(currentExercise.id);
+      if (!result) return;
+      setFormScore(result.score);
+      setFormMetrics(result.metrics);
+      setFormQuality(result.quality);
+      if (typeof result.completedReps === 'number' && result.completedReps > 0) {
+        setCurrentReps(result.completedReps);
+        setRepsInput(String(result.completedReps));
+      }
+      setFormFeedback(
+        result.quality === 'GOOD'
+          ? 'Excelente técnica y rango de movimiento validados por IA.'
+          : result.quality === 'REGULAR'
+            ? 'Técnica media (amarillo): controla la estabilidad y profundidad.'
+            : 'Técnica a mejorar: cuida tu postura y profundidad en la siguiente serie.',
+      );
+    })();
   }, [currentExercise, pendingResult]);
 
   // Sync weight value from prescription when exercise changes.
   useEffect(() => {
-    if (currentPrescription?.weightKg != null && currentPrescription.weightKg > 0) {
-      setWeightValue(currentPrescription.weightKg);
-    } else if (currentExercise?.weightKg != null && currentExercise.weightKg > 0) {
-      setWeightValue(currentExercise.weightKg);
-    } else {
-      setWeightValue(0);
-    }
+    (async () => {
+      if (currentPrescription?.weightKg != null && currentPrescription.weightKg > 0) {
+        setWeightValue(currentPrescription.weightKg);
+      } else if (currentExercise?.weightKg != null && currentExercise.weightKg > 0) {
+        setWeightValue(currentExercise.weightKg);
+      } else {
+        setWeightValue(0);
+      }
+    })();
   }, [currentExerciseIndex, currentPrescription, currentExercise]);
 
   return {

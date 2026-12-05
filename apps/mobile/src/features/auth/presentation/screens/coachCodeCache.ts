@@ -3,7 +3,7 @@ import { mmkvGetJsonUserScoped, mmkvSetJson, userScopedKey } from '../../../../i
 /**
  * Coach code cache.
  *
- * Returning athletes already have a coach link in their Clerk metadata, so the
+ * Returning athletes already have a coach link in their Firebase metadata, so the
  * sign-in flow should not force them to retype the invite code. We persist the
  * code locally after first successful entry and auto-fill it on later sign-ins.
  *

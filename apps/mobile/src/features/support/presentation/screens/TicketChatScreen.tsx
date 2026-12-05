@@ -53,7 +53,9 @@ export function TicketChatScreen() {
   }, [ticketId]);
 
   useEffect(() => {
-    loadData();
+    (async () => {
+      await loadData();
+    })();
   }, [loadData]);
 
   // API order is oldest-first: newest message renders last, next to the input.
@@ -93,7 +95,9 @@ export function TicketChatScreen() {
 
   useEffect(() => {
     if (unreadCount > 0) {
-      handleMarkRead();
+      (async () => {
+        await handleMarkRead();
+      })();
     }
   }, [unreadCount]);
 

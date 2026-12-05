@@ -2,10 +2,10 @@
  * PersonalDataScreen — editable identity (name/last name/email) plus a
  * read-only digest of the athlete's recorded stats (weight/age/height/birthday).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useUser } from '@clerk/clerk-expo';
+import { useUser } from '@infrastructure/auth/firebaseAuthHooks';
 import { colors, radius, spacing, typography } from '../../../../shared/theme/tokens';
 import { Card } from '../../../../shared/components/ui/Card';
 import { Input } from '../../../../shared/components/ui/Input';
@@ -26,10 +26,18 @@ export function PersonalDataScreen() {
   const [lastName, setLastName] = useState(user?.lastName ?? '');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  // Sync editable fields when the backing user data changes; adjust during
+  // render instead of a synchronous setState inside an effect.
+  const [prevFirstName, setPrevFirstName] = useState(user?.firstName);
+  const [prevLastName, setPrevLastName] = useState(user?.lastName);
+  if (user?.firstName !== prevFirstName) {
+    setPrevFirstName(user?.firstName);
     if (user?.firstName) setFirstName(user.firstName);
+  }
+  if (user?.lastName !== prevLastName) {
+    setPrevLastName(user?.lastName);
     if (user?.lastName) setLastName(user.lastName);
-  }, [user?.firstName, user?.lastName]);
+  }
 
   const email = user?.emailAddresses?.[0]?.emailAddress ?? profile?.email ?? '—';
   const weight = profile?.weight != null ? String(profile.weight).replace(/\s?[Kk][Gg]\s?$/i, '').trim() + ' Kg' : '—';

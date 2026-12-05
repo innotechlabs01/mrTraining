@@ -1,0 +1,44 @@
+appId: com.innotechlabssas.mrtraining.qa
+name: QA athlete sign-in (package QA)
+tags:
+  - mobile
+  - auth
+  - qa
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Iniciar sesión|Omitir onboarding"
+    timeout: 60000
+- takeScreenshot: qa_01_launch
+- runFlow:
+    when:
+      visible: "Omitir onboarding"
+    commands:
+      - tapOn:
+          text: "Omitir onboarding"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Iniciar sesión para continuar"
+    commands:
+      - tapOn:
+          text: "Iniciar sesión para continuar"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Correo electrónico|Correo o número de móvil"
+    timeout: 30000
+- takeScreenshot: qa_02_signin
+- inputText:
+    text: ${ATHLETE_EMAIL}
+    on: "Correo electrónico|Correo o número de móvil"
+- inputText:
+    text: ${ATHLETE_PASSWORD}
+    on: "Contraseña"
+- hideKeyboard
+- tapOn:
+    text: "Iniciar sesión"
+- extendedWaitUntil:
+    visible: "Hoy"
+    timeout: 60000
+- takeScreenshot: qa_03_home

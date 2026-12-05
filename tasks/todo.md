@@ -1,73 +1,25 @@
-# Task List — Running Workouts Structured
+## T-001.21 fix-loop security Medium — Go API remediation
 
-## Phase 1: Foundation — DDL faltante + migraciones nuevas
-- [x] Task 1: Crear migración DDL de `running_sessions` y `device_connections` (faltantes en repo)
-- [x] Task 2: Crear migración `running_workout_templates` + `running_workout_segments`
-- [x] Task 3: Crear migración `running_workout_assignments` + `running_workout_snapshots`
-- [x] Task 4: Aplicar migraciones a PostgreSQL local, verificar desde base vacía
+### Phase 1: Firebase token revocation (item 1)
+- [x] 1a. Change `FirebaseVerifier` interface to `VerifyIDTokenAndCheckRevoked` in `auth.go`
+- [x] 1b. Reject revoked tokens with 401 in Firebase path of `Authenticate`
+- [x] 1c. Update `fakeFirebaseVerifier` in `auth_firebase_test.go`
+- [x] 1d. Update `routeFakeFirebase` in `register_with_code_security_test.go`
+- [x] 1e. Add test: revoked Firebase token → 401
 
-### Checkpoint: Foundation
-- [ ] `go build ./...` verde en apps/api
-- [ ] Migraciones aplicables desde base PG vacía
-- [ ] `schema_migrations` tracking funciona
+### Phase 2: Clerk is_active enforcement (item 2)
+- [x] 2a. Add `SetClerkActiveChecker` + enforce `users.is_active=1` in Clerk path
+- [x] 2b. Wire checker to `stdlibDB` in `main.go`
+- [x] 2c. Add internal unit test for `clerkActiveChecker` (Clerk JWT can't be mocked at middleware level)
 
-## Phase 2: Backend — Domain + Repository + Service
-- [x] Task 5: Domain entities Go + repository interfaces
-- [x] Task 6: PostgreSQL repository implementation
-- [x] Task 7: Application service (plantillas, asignar, start/complete con snapshot)
-- [x] Task 8: Unit tests de repository y servicio
+### Phase 3: RLS FORCED (item 3)
+- [x] 3a. Add `SetCurrentUserIDSetter` + set `app.current_user_id` in RequireAuth (both paths)
+- [x] 3b. Wire setter to `stdlibDB` in `main.go`
+- [x] 3c. Add test: `app.current_user_id` set after auth
+- [x] 3d. Document BYPASSRLS for QA/local pools (CHANGELOG)
 
-### Checkpoint: Backend Foundation
-- [ ] `go build ./...` verde
-- [ ] `go test ./...` verde
-
-## Phase 3: Backend — API handlers + routes + DTOs
-- [x] Task 9: DTOs Go para plantillas, segmentos, asignaciones, snapshots
-- [x] Task 10: Handlers Go (CRUD plantillas, asignar, listar, start/complete sesión)
-- [x] Task 11: Rutas en `routes.go` con middleware de autorización
-- [x] Task 12: Integración con `runningapp.DefaultHub` (eventos live)
-
-### Checkpoint: Backend API
-- [ ] `go build ./...` verde
-- [ ] `go test ./...` verde
-
-## Phase 4: Mobile — Lista y detalle de entrenamientos
-- [x] Task 13: Pantalla `RunningWorkoutListScreen`
-- [x] Task 14: Pantalla `RunningWorkoutDetailScreen`
-- [x] Task 15: Hooks React Query + API client para running
-- [ ] Task 16: Jest tests móviles (componentes y hooks)
-
-### Checkpoint: Mobile List/Detail
-- [x] `npx tsc --noEmit` verde (solo error preexistente en IntervalTracker.tsx)
-- [x] `npm test` verde (393 tests)
-
-## Phase 5: Mobile — Ejecución guiada
-- [x] Task 17: Pantalla `RunningExecutionScreen`
-- [ ] Task 18: GPS en lote + offline queue (MMKV) + reintento idempotente
-- [ ] Task 19: Sync de sesión iniciada/completada con backend
-- [ ] Task 20: Jest tests de ejecución y sync
-
-### Checkpoint: Mobile Execution
-- [x] Pantalla de ejecución creada (básica, sin GPS real aún)
-- [ ] Pendiente: GPS real, audio cues, offline sync
-
-## Phase 6: Mobile — Resumen y sincronización
-- [x] Task 21: Pantalla `RunningSessionSummaryScreen`
-- [ ] Task 22: Vincular `running_sessions` con `running_workout_assignments` (snapshot)
-- [ ] Task 23: Tests de integración móvil-endpoint
-- [ ] Task 24: Lint + build móvil
-
-### Checkpoint: Mobile Complete
-- [ ] Pendiente
-
-## Phase 7: Pruebas finales y documentación
-- [ ] Task 25: Tests de integración API contra PG QA
-- [ ] Task 26: Verificación de aislamiento coach/atleta
-- [ ] Task 27: Documentar migraciones, contratos, env vars
-- [ ] Task 28: Resumen final al usuario
-
-### Checkpoint: Complete
-- [ ] Todas las fases verdes
-- [ ] Sin referencias a Turso activas en nuevo código
-- [ ] Clerk sin cambios
-- [ ] Plan de corte y reversión documentado
+### Phase 4: Verify & commit
+- [x] 4a. `go build ./...`
+- [x] 4b. `go test ./internal/...` green
+- [x] 4c. CHANGELOG entries
+- [x] 4d. Atomic commit(s) on dev — 95e49d5b + f645941a
