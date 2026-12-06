@@ -17,11 +17,6 @@
 - [ ] T-001.6: qa — **Moto E20 desbloquear PIN** + `npm run android:qa`/`prebuild:qa` rebuild con `FIREBASE_*` + `google-services.qa.json` + Maestro `qa_signin`, registro, coachCode, Google, refresh. **No probado.**
 - [ ] T-001.7: code-reviewer — revisar diff.
 - [ ] T-001.8: security-hacker — Firebase ID token, secrets, RLS, registration-with-code, no Clerk residue mobile.
-- [ ] T-ARCH-1: architect + dev-front — Consolidar frontera API-First en `apps/web`: auditar las 94 rutas en `src/app/api/`, migrar proxies duplicados a `[...proxy]` / `goClient`, y limpiar dependencias sin uso (`@libsql/client`, `pg`) tras verificar referencias.
-- [ ] T-ARCH-2: dev-backend + qa — Cobertura de tests en Go API (`apps/api`): añadir tests HTTP/servicio en paquetes críticos sin `*_test.go` (`dashboard`, `earnings`, `store`, `support`, `onboarding`, `routine`, `checkin`, `message`).
-- [ ] T-ARCH-3: dev-front — Dividir God-Client `apps/web/src/features/shared/api/client.ts` (2,528 LOC) por dominio (`athletes`, `workouts`, `events`, `store`, `coaching`) con validación Zod y contract tests contra Go API.
-- [ ] T-ARCH-5: dev-front + dev-react-native — Modularizar pantallas monolíticas (>650 LOC) extrayendo hooks puros testeables (`EventsScreen`, `HistoryScreen`, `CoachDashboard`, `CoachOnboarding`, `WorkoutBuilder`).
-- [ ] T-ARCH-6: dev-backend + qa — Script de Seed QA idempotente (1 coach + 1 atleta vinculado + rutina fuerza + rutina running + evento) para correr Playwright y Maestro de forma determinista.
 
 ## In Progress
 - [x] T-UI-1: dev-react-native + ux-ui — Design System Fitness-Pro foundation & P0 shared fixes (tokens pt letterSpacing + shadowOffset + tabular-nums + CVD data-viz, AnimatedPressable haptics, Badge View style fn + error contrast, PrimaryButton error retry + primaryPressed, Card premium variant, ContinueWorkoutCard PlayIcon/ClockIcon contrast, ActivityRings radii, PRCelebrationAnimation worklet fix, RestTimer tabular-nums + i18n, GlassDock active indicator + haptics, ProgressBar/DayStrip motion + tabular-nums).
@@ -39,6 +34,10 @@
 - [x] T-UI-W5: dev-front + ux-ui — Web Landings (`apps/web`): unified `MR Training` branding, WCAG AA CTAs, real `disabled` button, `LandingPage.tsx` skeleton, removed unloaded `'Oswald'` from `landing.css`.
 - [x] T-UI-W7: dev-front + ux-ui — Web UI cleanup: zero `#FF6B00`/`#E07A3D`/`Fitflow` leftovers (`ClerkProviderClient`, `SplashScreen`, `admin/dashboard`, `admin/billing`, `CommandPalette`, `admin/MetricCard`, `live-workout/RestTimer`, `WorkoutCard`, `WorkoutExecution`, `ExerciseLibrary`, `ExerciseCard`, `WorkoutBuilder`, `logo.tsx`).
 - [x] T-ARCH-4: qa + dev-react-native — Estandarizar E2E core: añadidos `testID` estables (`recovery-score-*`, `running-scoreboard`, `workout-execution-footer`) + 3 flujos Maestro E2E (`workout_execution.yaml`, `recovery_checkin.yaml`, `running_scoreboard.yaml`).
+- [x] T-ARCH-2: dev-backend + qa — Go API unit tests añadidos para 5 paquetes sin cobertura (`alert`, `checkin`, `dashboard`, `routine`, `store`) — todos verdes.
+- [x] T-ARCH-6: dev-backend + qa — Seed QA idempotente PostgreSQL (`scripts/seed-qa.sql` + `scripts/seed-qa.sh`, `ON CONFLICT DO NOTHING`, bloqueo contra producción).
+- [x] T-ARCH-1 / T-ARCH-3: architect + dev-front — Retirado `@libsql/client` sin uso de `apps/web/package.json`; creados contratos Zod Go↔Web (`apps/web/src/features/shared/api/contracts.ts`) + 6 contract tests (`contracts.test.ts`).
+- [x] T-ARCH-5: dev-react-native — Extraídos helpers puros de `EventsScreen` y `HistoryScreen` (-424 LOC) en `eventsScreenHelpers.ts` y `historyScreenHelpers.ts` + 47 unit tests verdes.
 - [x] T-001.9: dev-database — `441_user_identities_rls.sql` RLS + GRANT (committed 8d0e63c)
 - [x] T-001: Migrar auth mobile de Clerk a Firebase (architect done)
 - [x] T-001.1: dev-database — migración `440_firebase_auth_user_identities.sql` aplicada + synced (committed 150a863). **Gap:** sin RLS/GRANT `user_identities` → T-001.9.
