@@ -265,7 +265,7 @@ export default function AdminDashboardPage() {
                 Serie histórica reportada por el backend
               </p>
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E07A3D]/15 text-[#E07A3D]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#15AAF2]/15 text-[#15AAF2]">
               <BarChart3 size={18} />
             </div>
           </div>
@@ -294,7 +294,7 @@ export default function AdminDashboardPage() {
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-[#26262B]">
                         <div
-                          className="h-full rounded-full bg-[#E07A3D] transition-all"
+                          className="h-full rounded-full bg-[#15AAF2] transition-all"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -320,7 +320,7 @@ export default function AdminDashboardPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar entrenador..."
-                className="w-full rounded-xl border border-[#26262B] bg-[#1B1B22] pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#71717A] focus:border-[#E07A3D] focus:outline-none"
+                className="w-full rounded-xl border border-[#26262B] bg-[#1B1B22] pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#71717A] focus:border-[#15AAF2] focus:outline-none"
               />
             </div>
           </div>
@@ -377,7 +377,7 @@ export default function AdminDashboardPage() {
                             setSelectedCoach(c);
                             setDetailModalOpen(true);
                           }}
-                          className="rounded-lg p-1 text-[#8E8E93] hover:text-[#E07A3D]"
+                          className="rounded-lg p-1 text-[#8E8E93] hover:text-[#15AAF2]"
                           title="Ver detalle"
                         >
                           <Eye size={15} />

@@ -191,7 +191,7 @@ export function ExerciseLibrary({
           >
             <Filter className="w-5 h-5" />
             {activeFilterCount > 0 && (
-              <span className="w-5 h-5 flex items-center justify-center text-xs font-bold rounded-full bg-[#FF6B00] text-white">
+              <span className="w-5 h-5 flex items-center justify-center text-xs font-bold rounded-full bg-[#15AAF2] text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -245,7 +245,7 @@ export function ExerciseLibrary({
                         className={cn(
                           'px-2.5 py-1 text-xs font-medium rounded-full border transition-colors',
                           selectedMuscles.includes(muscle)
-                            ? 'bg-[#FF6B00] border-[#FF6B00] text-white'
+                            ? 'bg-[#15AAF2] border-[#15AAF2] text-white'
                             : 'bg-[#141416] border-[#2A2A2C] text-[rgba(255,255,255,0.7)] hover:border-[#242426]'
                         )}
                       >
@@ -291,7 +291,7 @@ export function ExerciseLibrary({
                         className={cn(
                           'px-2.5 py-1 text-xs font-medium rounded-full border transition-colors',
                           selectedCategory === category
-                            ? 'bg-[#FF6B00] border-[#FF6B00] text-white'
+                            ? 'bg-[#15AAF2] border-[#15AAF2] text-white'
                             : 'bg-[#141416] border-[#2A2A2C] text-[rgba(255,255,255,0.7)] hover:border-[#242426]'
                         )}
                       >
@@ -314,7 +314,7 @@ export function ExerciseLibrary({
                         className={cn(
                           'px-2.5 py-1 text-xs font-medium rounded-full border transition-colors capitalize',
                           selectedDifficulty === difficulty
-                            ? 'bg-[#FF6B00] border-[#FF6B00] text-white'
+                            ? 'bg-[#15AAF2] border-[#15AAF2] text-white'
                             : 'bg-[#141416] border-[#2A2A2C] text-[rgba(255,255,255,0.7)] hover:border-[#242426]'
                         )}
                       >

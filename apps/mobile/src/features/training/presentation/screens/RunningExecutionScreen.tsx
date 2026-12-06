@@ -108,7 +108,7 @@ export function RunningExecutionScreen() {
         {sync.pendingCount > 0 && (
           <PendingSyncBadge count={sync.pendingCount} accessibilityLabel={tw.pendingSync} />
         )}
-        <View style={styles.scoreboard}>
+        <View testID="running-scoreboard" style={styles.scoreboard}>
           <View style={styles.statusRow}>
             <View style={[styles.statusDot, run.isPaused ? styles.statusPaused : styles.statusLive]} />
             <Text style={styles.statusLabel}>

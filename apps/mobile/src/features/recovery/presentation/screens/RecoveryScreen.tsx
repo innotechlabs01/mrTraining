@@ -134,6 +134,7 @@ export function RecoveryScreen() {
                     return (
                       <AnimatedPressable
                         key={score}
+                        testID={`recovery-score-${score}`}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={`Nivel de recuperación ${score} de 10`}

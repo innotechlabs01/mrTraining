@@ -30,22 +30,22 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#26262B] bg-[#16161A] p-5 sm:p-6 text-white shadow-xl transition-all duration-200 hover:border-[#383842]',
+        'group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-surface-1 p-5 sm:p-6 text-text-primary shadow-xl transition-all duration-200 hover:border-surface-6',
         className
       )}
     >
       {/* Top Header: Title & Icon */}
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
-          <p className="text-sm font-medium text-[#8E8E93]">{title}</p>
+          <p className="text-sm font-medium text-text-secondary">{title}</p>
           {badge && (
-            <span className="inline-block rounded-full bg-[#E07A3D]/20 px-2 py-0.5 text-[10px] font-bold text-[#E07A3D]">
+            <span className="inline-block rounded-full bg-brand-primary/15 px-2 py-0.5 text-[10px] font-bold text-brand-primary">
               {badge}
             </span>
           )}
         </div>
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#202026] text-[#A1A1AA] group-hover:text-white transition-colors">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-surface-3 text-text-secondary group-hover:text-text-primary transition-colors">
             {icon}
           </div>
         )}
@@ -53,10 +53,10 @@ export function MetricCard({
 
       {/* Center: Big Bold Number */}
       <div className="my-3">
-        <div className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white tabular-nums">
+        <div className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight text-text-primary tabular-nums">
           {value}
         </div>
-        {subtitle && <p className="mt-1 text-xs text-[#8E8E93]">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-xs text-text-secondary">{subtitle}</p>}
       </div>
 
       {/* Bottom: Variation trend */}
@@ -66,7 +66,7 @@ export function MetricCard({
             className={cn(
               'flex items-center gap-1 font-semibold',
               variation.isNeutral
-                ? 'text-[#8E8E93]'
+                ? 'text-text-secondary'
                 : variation.isPositive !== false
                 ? 'text-emerald-400'
                 : 'text-rose-400'
@@ -75,9 +75,9 @@ export function MetricCard({
             <span>{variation.text}</span>
           </div>
         ) : (
-          <span className="text-xs text-[#71717A]">Actualizado en tiempo real</span>
+          <span className="text-xs text-text-secondary">Actualizado en tiempo real</span>
         )}
-        <div className="text-[#52525B] group-hover:text-[#8E8E93] transition-colors">
+        <div className="text-text-secondary/60 group-hover:text-text-secondary transition-colors">
           <ArrowRightLeft size={14} />
         </div>
       </div>

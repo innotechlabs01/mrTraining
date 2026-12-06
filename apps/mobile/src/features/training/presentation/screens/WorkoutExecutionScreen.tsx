@@ -376,7 +376,7 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
         )}
       </ScrollView>
       {isActiveExecution ? (
-        <View style={styles.stickyFooter}>
+        <View testID="workout-execution-footer" style={styles.stickyFooter}>
           <PrimaryButton
             label={vm.buttonLabel}
             size="lg"

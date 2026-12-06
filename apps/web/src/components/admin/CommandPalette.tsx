@@ -158,15 +158,15 @@ export function CommandPalette({
                       className={cn(
                         'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors',
                         isSelected
-                          ? 'bg-[#E07A3D]/15 text-[#E07A3D] font-medium'
-                          : 'text-[#D1D1D6] hover:bg-[#1E1E24]'
+                          ? 'bg-brand-primary/15 text-brand-primary font-medium'
+                          : 'text-text-primary hover:bg-surface-3'
                       )}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={cn(
                             'flex h-7 w-7 items-center justify-center rounded-lg',
-                            isSelected ? 'bg-[#E07A3D] text-white' : 'bg-[#202026] text-[#8E8E93]'
+                            isSelected ? 'bg-brand-primary text-text-inverse' : 'bg-surface-3 text-text-secondary'
                           )}
                         >
                           <Icon size={15} />
@@ -184,13 +184,13 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#26262B] bg-[#101014] px-4 py-2 text-xs text-[#71717A]">
+        <div className="flex items-center justify-between border-t border-border bg-surface-0 px-4 py-2 text-xs text-text-secondary">
           <div className="flex items-center gap-3">
             <span>↑↓ Navegar</span>
             <span>↵ Seleccionar</span>
             <span>ESC Cerrar</span>
           </div>
-          <span className="text-[#E07A3D] font-medium">FitFlow Super Admin</span>
+          <span className="text-brand-primary font-medium">MR Training Super Admin</span>
         </div>
       </div>
     </div>

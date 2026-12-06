@@ -27,11 +27,11 @@ export function Logo({ className, monogramOnly = false, size = 'md' }: LogoProps
       >
         <path
           d="M8 4L12 4L12 22L20 22L20 4L24 4L24 36L20 36L20 26L12 26L12 36L8 36Z"
-          fill="#FF6B00"
+          fill="#15AAF2"
         />
         <path
           d="M28 4L36 4C38.2091 4 40 5.79086 40 8L40 12L36 12L36 8L32 8L32 36L28 36Z"
-          fill="#FF6B00"
+          fill="#15AAF2"
         />
       </svg>
       {!monogramOnly && (
