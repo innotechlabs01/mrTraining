@@ -58,8 +58,34 @@ describe('Google native Firebase sign-in config (T-001.16)', () => {
     expect(appConfigSource).toContain('@react-native-firebase/app');
   });
 
-  it('has versioned QA Firebase config files for Android + iOS', () => {
-    expect(fs.existsSync(path.join(MOBILE_ROOT, 'google-services.qa.json'))).toBe(true);
-    expect(fs.existsSync(path.join(MOBILE_ROOT, 'GoogleService-Info.qa.plist'))).toBe(true);
+  it('has versioned QA Firebase config files for Android + iOS with OAuth clients synced', () => {
+    const androidPath = path.join(MOBILE_ROOT, 'google-services.qa.json');
+    const iosPath = path.join(MOBILE_ROOT, 'GoogleService-Info.qa.plist');
+    const easPath = path.join(MOBILE_ROOT, 'eas.json');
+
+    expect(fs.existsSync(androidPath)).toBe(true);
+    expect(fs.existsSync(iosPath)).toBe(true);
+
+    const androidJson = JSON.parse(fs.readFileSync(androidPath, 'utf8')) as {
+      client?: Array<{
+        oauth_client?: Array<{ client_id?: string; client_type?: number }>;
+      }>;
+    };
+    const oauthClients = androidJson.client?.[0]?.oauth_client ?? [];
+    const webClient = oauthClients.find((c) => c.client_type === 3);
+    const androidClients = oauthClients.filter((c) => c.client_type === 1);
+
+    expect(webClient?.client_id).toMatch(/\.apps\.googleusercontent\.com$/);
+    expect(androidClients.length).toBeGreaterThanOrEqual(1);
+
+    const easJson = JSON.parse(fs.readFileSync(easPath, 'utf8')) as {
+      build?: { qa?: { env?: Record<string, string> } };
+    };
+    expect(easJson.build?.qa?.env?.[ENV_NAME]).toBe(webClient?.client_id);
+
+    const iosPlist = fs.readFileSync(iosPath, 'utf8');
+    expect(iosPlist).toContain('<key>CLIENT_ID</key>');
+    expect(iosPlist).toContain('<key>REVERSED_CLIENT_ID</key>');
+    expect(iosPlist).toContain('com.googleusercontent.apps.');
   });
 });

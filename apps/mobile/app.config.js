@@ -18,6 +18,7 @@ const BUILD_PROPERTIES_PLUGIN = 'expo-build-properties';
 const FIREBASE_APP_PLUGIN = '@react-native-firebase/app';
 const FIREBASE_CRASHLYTICS_PLUGIN = '@react-native-firebase/crashlytics';
 const FIREBASE_PERFORMANCE_PLUGIN = '@react-native-firebase/perf';
+const GOOGLE_SIGNIN_PLUGIN = '@react-native-google-signin/google-signin';
 
 function withBuildProperties(plugins, appVariant, firebaseMonitoringEnabled) {
   const limitArchs = ARM64_ONLY_VARIANTS.has(appVariant);
@@ -70,7 +71,12 @@ module.exports = ({ config }) => {
   const plugins = [
     ...withBuildProperties(config.plugins, appVariant, firebaseMonitoringEnabled),
     ...(firebaseMonitoringEnabled
-      ? [FIREBASE_APP_PLUGIN, FIREBASE_CRASHLYTICS_PLUGIN, FIREBASE_PERFORMANCE_PLUGIN]
+      ? [
+          FIREBASE_APP_PLUGIN,
+          FIREBASE_CRASHLYTICS_PLUGIN,
+          FIREBASE_PERFORMANCE_PLUGIN,
+          GOOGLE_SIGNIN_PLUGIN,
+        ]
       : []),
   ];
 
