@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, spacing, typography } from '../../theme/tokens';
 import { AnimatedPressable } from './AnimatedPressable';
 
@@ -16,7 +16,7 @@ type Props = {
   disabled?: boolean | undefined;
   loading?: boolean;
   error?: boolean;
-  style?: any;
+  style?: StyleProp<ViewStyle>;
 };
 
 const HEIGHT: Record<Size, number> = { md: 48, lg: 56 };
@@ -33,21 +33,22 @@ export function PrimaryButton({
   error = false,
   style,
 }: Props) {
-  const isActive = disabled || loading || error;
+  const isDisabled = disabled || loading;
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: isActive, busy: loading }}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       accessibilityLabel={label}
-      disabled={isActive}
+      disabled={isDisabled}
+      haptic={variant === 'primary' ? 'light' : 'selection'}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
         { height: HEIGHT[size], alignSelf: fullWidth ? 'stretch' : 'flex-start', paddingHorizontal: fullWidth ? spacing.lg : spacing.xl },
         VARIANT_STYLES[variant],
         variant === 'primary' && error && styles.errorPrimary,
-        !isActive && pressed && styles.pressed,
-        isActive && styles.disabledBase,
+        !isDisabled && pressed && (variant === 'primary' && !error ? styles.pressedPrimary : styles.pressed),
+        isDisabled && styles.disabledBase,
         style,
       ]}
     >
@@ -56,7 +57,7 @@ export function PrimaryButton({
       ) : (
         <View style={styles.content}>
           {icon}
-          <Text style={[styles.label, { color: VARIANT_FG[variant] }, isActive && styles.labelDisabled, error && variant === 'primary' && styles.labelError]}>
+          <Text style={[styles.label, { color: VARIANT_FG[variant] }, isDisabled && styles.labelDisabled, error && variant === 'primary' && styles.labelError]}>
             {label}
           </Text>
         </View>
@@ -65,7 +66,7 @@ export function PrimaryButton({
   );
 }
 
-const VARIANT_STYLES: Record<Variant, object> = {
+const VARIANT_STYLES: Record<Variant, ViewStyle> = {
   primary: { backgroundColor: colors.primary },
   ghost: { backgroundColor: 'transparent' },
   outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
@@ -88,9 +89,10 @@ const styles = StyleSheet.create({
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   pressed: { opacity: 0.8 },
+  pressedPrimary: { backgroundColor: colors.primaryPressed },
   errorPrimary: { backgroundColor: colors.error },
   disabledBase: { opacity: 0.5 },
   label: { ...typography.label, textTransform: 'uppercase' },
   labelDisabled: { opacity: 0.6 },
-  labelError: { color: colors.base },
+  labelError: { color: colors.onError },
 });

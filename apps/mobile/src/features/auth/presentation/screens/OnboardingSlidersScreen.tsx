@@ -8,11 +8,12 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import {
   colors,
+  fontFamilies,
   spacing,
 } from '../../../../shared/theme/tokens';
 
@@ -56,6 +57,7 @@ export function OnboardingSlidersScreen({
   navigation,
 }: Props) {
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   const [index, setIndex] = useState(0);
 
@@ -148,7 +150,11 @@ export function OnboardingSlidersScreen({
 
       {!last && (
         <Pressable
-          style={styles.skipBtn}
+          style={({ pressed }) => [
+            styles.skipBtn,
+            { top: insets.top + spacing.sm },
+            pressed && styles.skipPressed,
+          ]}
           onPress={skipOnboarding}
           hitSlop={8}
           accessibilityRole="button"
@@ -194,21 +200,18 @@ const styles = StyleSheet.create({
 
   skipBtn: {
     position: 'absolute',
-
-    top: 16,
     right: spacing.lg,
-
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-
+  skipPressed: {
+    opacity: 0.7,
+  },
   skipText: {
+    fontFamily: fontFamilies.bodySemiBold,
     fontSize: 15,
-
-    fontWeight: '600',
-
     color: colors.textSecondary,
-
     letterSpacing: 0.5,
   },
 

@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { getAvailability, createAppointment, type AvailabilitySlot, type AppointmentInfo } from '../../schedulingService';
 import { colors, spacing, typography, radius } from '../../../../shared/theme/tokens';
-import { CalendarIcon, CloseIcon } from '../../../../shared/components/icons';
+import { CalendarIcon, CheckIcon, ClockIcon, CloseIcon, PlayIcon } from '../../../../shared/components/icons';
 import { texts } from '../../../../shared/i18n/texts';
 
 const t = texts.screens.coachSchedule;
@@ -132,24 +132,33 @@ export function CoachScheduleModal({ visible, coachId, athleteName, onScheduled,
             <View style={styles.confirmCard}>
               <View style={styles.confirmIconWrap}>
                 <View style={styles.confirmBadge}>
-                  <Text style={styles.confirmBadgeText}>✓</Text>
+                  <CheckIcon size={24} color={colors.base} />
                 </View>
               </View>
-              <Text style={styles.confirmTitle}>¡Meet P2P Confirmado!</Text>
+              <Text style={styles.confirmTitle}>Meet P2P Confirmado</Text>
               <Text style={styles.confirmSubtitle}>
                 Tu coach {resolvedCoachName ? `(${resolvedCoachName}) ` : ''}recibió la notificación y ya tienes tu sala interna asignada para explicar tu rutina.
               </Text>
               <View style={styles.confirmDetails}>
-                <Text style={styles.confirmDetailRow}>
-                  📅 Fecha: {bookedAppointment.start_time.slice(0, 10)}
-                </Text>
-                <Text style={styles.confirmDetailRow}>
-                  ⏰ Horario: {bookedAppointment.start_time.slice(11, 16)} — {bookedAppointment.end_time.slice(11, 16)}
-                </Text>
-                {bookedAppointment.meet_room_id ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <CalendarIcon size={14} color={colors.primary} />
                   <Text style={styles.confirmDetailRow}>
-                    🎥 Sala P2P: {bookedAppointment.meet_room_id}
+                    Fecha: {bookedAppointment.start_time.slice(0, 10)}
                   </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <ClockIcon size={14} color={colors.primary} />
+                  <Text style={styles.confirmDetailRow}>
+                    Horario: {bookedAppointment.start_time.slice(11, 16)} — {bookedAppointment.end_time.slice(11, 16)}
+                  </Text>
+                </View>
+                {bookedAppointment.meet_room_id ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <PlayIcon size={14} color={colors.primary} />
+                    <Text style={styles.confirmDetailRow}>
+                      Sala P2P: {bookedAppointment.meet_room_id}
+                    </Text>
+                  </View>
                 ) : null}
               </View>
               {bookedAppointment.meet_room_id ? (

@@ -3,9 +3,10 @@
  * Supports quick increment/decrement buttons and manual text input.
  * Validates non-negative values within a reasonable range.
  */
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius, spacing, typography, shadows } from '../../../../shared/theme/tokens';
+import { AnimatedPressable } from '../../../../shared/components/ui/AnimatedPressable';
 import { Card } from '../../../../shared/components/ui/Card';
 import { texts } from '../../../../shared/i18n/texts';
 
@@ -28,6 +29,10 @@ export function WeightInput({
   unit = 'kg',
 }: WeightInputProps) {
   const [inputText, setInputText] = useState(value.toString());
+
+  useEffect(() => {
+    setInputText(value.toString());
+  }, [value]);
 
   const handleQuickStep = useCallback(
     (delta: number) => {
@@ -79,17 +84,18 @@ export function WeightInput({
 
       <View style={styles.inputRow}>
         {handleQuickSteps.map((step) => (
-          <Pressable
+          <AnimatedPressable
             key={step.delta}
             accessibilityRole="button"
             accessibilityLabel={`${step.delta > 0 ? 'Más' : 'Menos'} ${Math.abs(step.delta)} ${unit}`}
+            haptic="selection"
             onPress={step.onPress}
-            style={styles.quickButton}
+            style={({ pressed }) => [styles.quickButton, pressed && styles.quickButtonPressed]}
           >
             <Text style={styles.quickButtonText}>
               {step.delta > 0 ? '+' : ''}{step.delta}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         ))}
       </View>
 
@@ -138,18 +144,24 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   quickButton: {
-    width: 56,
-    height: 44,
+    flex: 1,
+    minHeight: 44,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.sm,
+  },
+  quickButtonPressed: {
+    backgroundColor: colors.border,
   },
   quickButtonText: {
     ...typography.bodyStrong,
     color: colors.text,
     fontSize: 14,
+    fontVariant: ['tabular-nums'],
   },
   mainInput: {
     flexDirection: 'row',

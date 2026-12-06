@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { Bell, Menu, LogOut, Clock } from 'lucide-react'
 import { useToday } from '../../hooks/useToday'
 import { useMessages } from '../../hooks/useMessages'
@@ -8,39 +9,68 @@ import { useCoachPanel } from './CoachPanelContext'
 import { ThemeToggle } from './ThemeToggle'
 import { cn } from '@/lib/utils'
 
+const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
+  { prefix: '/coach/today', title: 'Hoy' },
+  { prefix: '/coach/users', title: 'Atletas' },
+  { prefix: '/coach/workouts', title: 'Entrenamientos' },
+  { prefix: '/coach/training', title: 'Asignar Rutinas' },
+  { prefix: '/coach/events', title: 'Eventos' },
+  { prefix: '/coach/agendamiento', title: 'Agendamiento' },
+  { prefix: '/coach/challenges', title: 'Desafíos' },
+  { prefix: '/coach/planes', title: 'Planes' },
+  { prefix: '/coach/plan', title: 'Mi Membresía' },
+  { prefix: '/coach/ally', title: 'Aliados' },
+  { prefix: '/coach/ventas', title: 'Ventas' },
+  { prefix: '/coach/earnings', title: 'Ganancias' },
+  { prefix: '/coach/blog', title: 'Blog' },
+  { prefix: '/coach/live-session', title: 'Sesiones en Vivo' },
+  { prefix: '/coach/landing', title: 'Landing Page' },
+  { prefix: '/coach/support', title: 'Soporte' },
+]
+
+function resolvePageTitle(pathname: string | null): string {
+  if (!pathname || pathname === '/coach' || pathname === '/coach/') return 'Panel Coach'
+  const match = ROUTE_TITLES.find((item) => pathname.startsWith(item.prefix))
+  return match?.title ?? 'Panel Coach'
+}
+
 function formatWeekday(): string {
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const now = new Date()
-  return `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`
+  return new Date().toLocaleDateString('es-MX', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
 }
 
 const STATUS_COLORS: Record<string, string> = {
   current: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]',
-  upcoming: 'bg-white/30',
-  past: 'bg-white/15',
+  upcoming: 'bg-text-secondary/50',
+  past: 'bg-text-secondary/25',
 }
 
 export function TopBar({ onMenuClick, user, membershipStatus }: { onMenuClick: () => void; user: { name: string; initials: string; membershipStatus?: 'active' | 'omitted' } | null; membershipStatus: 'active' | 'omitted' }) {
+  const pathname = usePathname()
   const { currentBlock } = useToday()
   const { unreadCount } = useMessages()
   const { openPanel } = useCoachPanel()
   const { signOut } = useAuth()
+  const pageTitle = resolvePageTitle(pathname)
 
   return (
-    <header className="fixed top-0 left-0 right-0 h-14 bg-surface-1/85 backdrop-blur-xl border-b border-surface-3 z-20 flex items-center justify-between px-4 lg:px-6">
+    <header className="fixed top-0 left-0 lg:left-64 right-0 h-14 bg-surface-1/90 backdrop-blur-xl border-b border-border z-20 flex items-center justify-between px-4 lg:px-6">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onMenuClick}
           className="p-2 rounded-xl text-text-secondary hover:text-text-primary hover:bg-surface-3 transition-all active:scale-95 lg:hidden flex-shrink-0"
-          aria-label="Open navigation menu"
+          aria-label="Abrir menú de navegación"
         >
           <Menu size={20} />
         </button>
-        <div className="hidden lg:block w-16 flex-shrink-0" />
-        <h1 className="text-sm font-semibold text-text-primary tracking-tight flex-shrink-0">Today</h1>
-        <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-text-secondary whitespace-nowrap truncate shrink-0">
+        <h1 className="font-display text-sm font-bold uppercase tracking-wide text-text-primary flex-shrink-0">
+          {pageTitle}
+        </h1>
+        <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-text-secondary whitespace-nowrap truncate shrink-0 capitalize">
           <Clock size={12} className="flex-shrink-0" />
           {formatWeekday()}
         </span>
@@ -48,10 +78,10 @@ export function TopBar({ onMenuClick, user, membershipStatus }: { onMenuClick: (
 
       <div className="flex items-center gap-2 flex-shrink-0">
         {currentBlock && (
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2 border border-surface-3 shrink-0">
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2 border border-border shrink-0">
             <span className={`w-2 h-2 rounded-full ${STATUS_COLORS[currentBlock.status]}`} />
             <span className="text-xs text-text-secondary font-medium">{currentBlock.label}</span>
-            <span className="text-[10px] text-text-secondary">{currentBlock.time}</span>
+            <span className="text-[10px] text-text-secondary tabular-nums">{currentBlock.time}</span>
           </div>
         )}
 
@@ -61,29 +91,29 @@ export function TopBar({ onMenuClick, user, membershipStatus }: { onMenuClick: (
           type="button"
           className="relative p-2 rounded-xl text-text-secondary hover:text-text-primary hover:bg-surface-3 transition-all active:scale-95"
           onClick={() => openPanel('message', {})}
-          aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+          aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ''}`}
         >
           <Bell size={18} />
           {unreadCount > 0 && (
-            <span className="absolute top-0.5 right-0.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+            <span className="absolute top-0.5 right-0.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
         </button>
 
-        <div className="flex items-center gap-1.5 pl-1 border-l border-surface-3">
+        <div className="flex items-center gap-1.5 pl-1 border-l border-border">
           <div className="flex items-center gap-1.5">
             <span className={cn(
               'px-2 py-0.5 rounded-full text-xs font-semibold',
-              membershipStatus === 'active' 
-                ? 'bg-emerald-500/20 text-emerald-400' 
+              membershipStatus === 'active'
+                ? 'bg-emerald-500/20 text-emerald-400'
                 : 'bg-amber-500/20 text-amber-400'
             )}>
               {membershipStatus === 'active' ? 'Activa' : 'Omitida'}
             </span>
           </div>
           <div
-            className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-primary to-blue-600 flex items-center justify-center text-white text-xs font-bold ring-2 ring-surface-2"
+            className="w-8 h-8 rounded-full bg-brand-primary flex items-center justify-center text-text-inverse text-xs font-bold ring-2 ring-surface-2"
             title={user?.name ?? 'Coach'}
           >
             {user?.initials ?? 'MR'}
@@ -95,7 +125,7 @@ export function TopBar({ onMenuClick, user, membershipStatus }: { onMenuClick: (
               window.location.href = '/';
             }}
             className="p-1.5 rounded-lg text-text-secondary hover:text-red-400 hover:bg-red-500/10 transition-all"
-            aria-label="Cerrar sesion"
+            aria-label="Cerrar sesión"
           >
             <LogOut size={15} />
           </button>

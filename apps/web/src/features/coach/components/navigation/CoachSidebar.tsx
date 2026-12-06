@@ -34,31 +34,53 @@ interface NavItemConfig {
   children?: { id: string; label: string; href: string }[]
 }
 
-const NAV_ITEMS: NavItemConfig[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: Home, href: '/coach' },
-  { id: 'users', label: 'Usuarios', icon: Users, href: '/coach/users' },
+interface NavSection {
+  title: string
+  items: NavItemConfig[]
+}
+
+const NAV_SECTIONS: NavSection[] = [
   {
-    id: 'training',
-    label: 'Training',
-    icon: Dumbbell,
-    children: [
-      { id: 'training-workouts', label: 'Workouts', href: '/coach/workouts/exercises' },
-      { id: 'training-asignar', label: 'Asignar', href: '/coach/training/asignar' },
+    title: 'Entrenamiento',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: Home, href: '/coach' },
+      { id: 'users', label: 'Atletas', icon: Users, href: '/coach/users' },
+      {
+        id: 'training',
+        label: 'Entrenamiento',
+        icon: Dumbbell,
+        children: [
+          { id: 'training-workouts', label: 'Ejercicios y Rutinas', href: '/coach/workouts/exercises' },
+          { id: 'training-asignar', label: 'Asignar', href: '/coach/training/asignar' },
+        ],
+      },
+      { id: 'events', label: 'Eventos', icon: Calendar, href: '/coach/events' },
+      { id: 'agendamiento', label: 'Agendamiento', icon: Clock, href: '/coach/agendamiento' },
+      { id: 'challenges', label: 'Desafíos', icon: Flame, href: '/coach/challenges' },
+      { id: 'live-sessions', label: 'Sesiones en Vivo', icon: Activity, href: '/coach/live-session' },
     ],
   },
-  { id: 'events', label: 'Eventos', icon: Calendar, href: '/coach/events' },
-  { id: 'agendamiento', label: 'Agendamiento', icon: Calendar, href: '/coach/agendamiento' },
-  { id: 'challenges', label: 'Desafíos', icon: Flame, href: '/coach/challenges' },
-  { id: 'planes', label: 'Planes', icon: CreditCard, href: '/coach/planes' },
-  { id: 'membership', label: 'Mi Membresía', icon: Crown, href: '/coach/plan' },
-  { id: 'aliados', label: 'Aliados', icon: Store, href: '/coach/ally' },
-  { id: 'ventas', label: 'Ventas', icon: ShoppingCart, href: '/coach/ventas' },
-  { id: 'earnings', label: 'Ganancias', icon: DollarSign, href: '/coach/earnings' },
-  { id: 'blog', label: 'Blog', icon: Book, href: '/coach/blog' },
-  { id: 'live-sessions', label: 'Sesiones en Vivo', icon: Activity, href: '/coach/live-session' },
-  { id: 'landing', label: 'Landing Page', icon: Globe, href: '/coach/landing-canvas' },
-  { id: 'support', label: 'Soporte', icon: HelpCircle, href: '/coach/support' },
+  {
+    title: 'Negocio',
+    items: [
+      { id: 'planes', label: 'Planes', icon: CreditCard, href: '/coach/planes' },
+      { id: 'membership', label: 'Mi Membresía', icon: Crown, href: '/coach/plan' },
+      { id: 'ventas', label: 'Ventas', icon: ShoppingCart, href: '/coach/ventas' },
+      { id: 'earnings', label: 'Ganancias', icon: DollarSign, href: '/coach/earnings' },
+      { id: 'aliados', label: 'Aliados', icon: Store, href: '/coach/ally' },
+    ],
+  },
+  {
+    title: 'Marca y Soporte',
+    items: [
+      { id: 'landing', label: 'Landing Page', icon: Globe, href: '/coach/landing-canvas' },
+      { id: 'blog', label: 'Blog', icon: Book, href: '/coach/blog' },
+      { id: 'support', label: 'Soporte', icon: HelpCircle, href: '/coach/support' },
+    ],
+  },
 ]
+
+const NAV_ITEMS: NavItemConfig[] = NAV_SECTIONS.flatMap((section) => section.items)
 
 function isChildActive(pathname: string, children: { href: string }[]): boolean {
   return children.some((c) => pathname.startsWith(c.href))
@@ -120,97 +142,102 @@ export function CoachSidebar({ open, onClose, membershipStatus }: { open: boolea
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5 scrollbar-hide">
-        {NAV_ITEMS.map((item) => {
-          if (item.children) {
-            const hasActiveChild = isChildActive(pathname, item.children)
-            const isOpen = openMenus[item.id] ?? false
-            return (
-              <div key={item.id}>
+      <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-4 scrollbar-hide">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.title} className="space-y-0.5">
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-text-secondary/70">
+              {section.title}
+            </p>
+            {section.items.map((item) => {
+              if (item.children) {
+                const hasActiveChild = isChildActive(pathname, item.children)
+                const isOpen = openMenus[item.id] ?? false
+                return (
+                  <div key={item.id}>
+                    <button
+                      onClick={() => toggleMenu(item.id)}
+                      className={cn(
+                        'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200',
+                        hasActiveChild ? activeBg : hoverBg,
+                      )}
+                    >
+                      <div className={cn(
+                        'flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
+                        hasActiveChild ? 'bg-brand-primary/20 text-brand-primary' : 'bg-surface-3 text-text-secondary',
+                      )}>
+                        <item.icon size={17} />
+                      </div>
+                      <span className="flex-1 text-left">{item.label}</span>
+                      <ChevronDown
+                        size={14}
+                        className={cn(
+                          'transition-transform duration-200 text-text-secondary',
+                          isOpen && 'rotate-180',
+                        )}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="ml-5 mt-0.5 mb-1 space-y-0.5 border-l-2 border-border pl-3">
+                        {item.children.map((child) => {
+                          const active = isExactActive(pathname, child.href)
+                          return (
+                            <button
+                              key={child.id}
+                              onClick={() => handleNav(child.href)}
+                              className={cn(
+                                'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all duration-200',
+                                active
+                                  ? 'text-brand-primary bg-brand-primary/10 font-medium'
+                                  : 'text-text-secondary hover:text-text-primary hover:bg-surface-3',
+                              )}
+                            >
+                              {active && <div className="w-1 h-1 rounded-full bg-brand-primary" />}
+                              <span className={active ? 'ml-0' : 'ml-3'}>{child.label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              }
+
+              const active = isExactActive(pathname, item.href!)
+              return (
                 <button
-                  onClick={() => toggleMenu(item.id)}
+                  key={item.id}
+                  onClick={() => handleNav(item.href!)}
                   className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
-                    hasActiveChild
-                      ? activeBg
-                      : hoverBg,
+                    'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200',
+                    active ? activeBg : hoverBg,
                   )}
                 >
                   <div className={cn(
                     'flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
-                    hasActiveChild ? 'bg-brand-primary/20 text-brand-primary' : 'bg-surface-3 text-text-secondary group-hover:text-text-secondary',
+                    active ? 'bg-brand-primary/20 text-brand-primary' : 'bg-surface-3 text-text-secondary',
                   )}>
                     <item.icon size={17} />
                   </div>
-                  <span className="flex-1 text-left">{item.label}</span>
-                  <ChevronDown
-                    size={14}
-                    className={cn(
-                      'transition-transform duration-200 text-text-secondary',
-                      isOpen && 'rotate-180',
-                    )}
-                  />
+                  <span>{item.label}</span>
                 </button>
-                {isOpen && (
-                  <div className="ml-5 mt-0.5 mb-1 space-y-0.5 border-l-2 border-surface-3 pl-3">
-                    {item.children.map((child) => {
-                      const active = isExactActive(pathname, child.href)
-                      return (
-                        <button
-                          key={child.id}
-                          onClick={() => handleNav(child.href)}
-                          className={cn(
-                            'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all duration-200',
-                            active
-                              ? 'text-brand-primary bg-brand-primary/10 font-medium'
-                              : 'text-text-secondary hover:text-text-secondary hover:bg-surface-3',
-                          )}
-                        >
-                          {active && <div className="w-1 h-1 rounded-full bg-brand-primary" />}
-                          <span className={active ? 'ml-0' : 'ml-3'}>{child.label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            )
-          }
+              )
+            })}
+          </div>
+        ))}
 
-          const active = isExactActive(pathname, item.href!)
-          return (
-            <button
-              key={item.id}
-              onClick={() => handleNav(item.href!)}
-              className={cn(
-                'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
-                active ? activeBg : hoverBg,
-              )}
-            >
-              <div className={cn(
-                'flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
-                active ? 'bg-brand-primary/20 text-brand-primary' : 'bg-surface-3 text-text-secondary',
-              )}>
-                <item.icon size={17} />
-              </div>
-              <span>{item.label}</span>
-            </button>
-          )
-        })}
-
-        <div className="my-3 mx-2 h-px bg-gradient-to-r from-transparent via-surface-3 to-transparent" />
+        <div className="my-2 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
 
         <button
           type="button"
           onClick={() => handleNav('/coach/plan')}
-          className="w-full text-left mx-3 mt-auto p-3 rounded-xl bg-surface-2 border border-surface-3 hover:border-brand-primary/40 transition-colors"
+          className="w-full text-left p-3 rounded-xl bg-surface-2 border border-border hover:border-brand-primary/40 transition-colors"
         >
-          <div className="flex items-center gap-2 text-xs font-medium">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium">
             <span className="text-text-secondary">Membresía</span>
             <span className={cn(
               'px-2 py-0.5 rounded-full text-xs font-semibold',
-              membershipStatus === 'active' 
-                ? 'bg-emerald-500/20 text-emerald-400' 
+              membershipStatus === 'active'
+                ? 'bg-emerald-500/20 text-emerald-400'
                 : 'bg-amber-500/20 text-amber-400'
             )}>
               {membershipStatus === 'active' ? 'Activa' : 'Omitida'}

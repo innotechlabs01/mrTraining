@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { colors, fontFamilies, radius, shadows, spacing } from '../../theme/tokens';
+import { colors, fontFamilies, radius, shadows, spacing, withAlpha } from '../../theme/tokens';
 import {
   HomeIcon,
   BarbellIcon,
@@ -34,6 +34,7 @@ export function GlassDock({ state, descriptors, navigation, insets }: BottomTabB
         return (
           <AnimatedPressable
             key={route.key}
+            haptic="selection"
             onPress={onPress}
             style={({ pressed }) => [
               styles.tab,
@@ -45,6 +46,7 @@ export function GlassDock({ state, descriptors, navigation, insets }: BottomTabB
             accessibilityLabel={String(label)}
             hitSlop={8}
           >
+            {isFocused ? <View style={styles.activeIndicator} /> : null}
             <meta.Icon size={22} color={isFocused ? colors.primary : colors.textSecondary} />
             <Text style={[styles.label, isFocused && styles.labelFocused]}>{String(label)}</Text>
           </AnimatedPressable>
@@ -57,30 +59,35 @@ export function GlassDock({ state, descriptors, navigation, insets }: BottomTabB
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    // Frosted glass: semi-transparent base with subtle noise
-    backgroundColor: 'rgba(11,15,14,0.82)',
-    // Subtle top border glow for depth
-    borderTopColor: 'rgba(21,170,242,0.08)',
+    backgroundColor: withAlpha(colors.base, 0.94),
+    borderTopColor: withAlpha(colors.primary, 0.14),
     borderTopWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
-    // Frosted glass shadow layers (canonical elevation token)
+    paddingTop: spacing.xs,
     ...shadows.md,
     shadowOffset: { width: 0, height: -4 },
   },
   tab: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    // Subtle active tab highlight
     borderRadius: radius.md,
+    position: 'relative',
   },
-  // Accent feedback reserved for press only; focused tab uses tonal elevation
-  tabPressed: { opacity: 0.7, backgroundColor: colors.primaryFaint },
+  activeIndicator: {
+    position: 'absolute',
+    top: 0,
+    width: 24,
+    height: 2.5,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+  },
+  tabPressed: { opacity: 0.75, backgroundColor: colors.primaryFaint },
   tabFocused: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: withAlpha(colors.primary, 0.08),
   },
   label: {
     fontFamily: fontFamilies.bodySemiBold,

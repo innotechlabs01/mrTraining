@@ -371,8 +371,10 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
                           backgroundColor: item.confidence >= 0.7 ? colors.success : colors.warning,
                           borderRadius: 3,
                         }} />
-                        {Math.round(item.confidence * 100)}%
                       </View>
+                      <Text style={aiSummaryStyles.targetRir}>
+                        {Math.round(item.confidence * 100)}%
+                      </Text>
                     </View>
                   )}
                   contentContainerStyle={aiSummaryStyles.aiListContent}
@@ -381,18 +383,22 @@ export function WorkoutDetailScreen({ route, navigation }: Props) {
               </View>
             )}
 
-            <View style={styles.cta}>
-              <PrimaryButton
-                label={t.startLabel}
-                onPress={() => startSessionMutation.mutate()}
-                disabled={startSessionMutation.isPending}
-              />
-            </View>
           </>
         ) : (
           <EmptyState variant="empty" message={t.emptyExercises} />
         )}
       </ScrollView>
+      {hasExercises ? (
+        <View style={styles.ctaBar}>
+          <PrimaryButton
+            label={t.startLabel}
+            size="lg"
+            onPress={() => startSessionMutation.mutate()}
+            disabled={startSessionMutation.isPending}
+            loading={startSessionMutation.isPending}
+          />
+        </View>
+      ) : null}
       {demoVisible && demoVideoUrl && demoExerciseId && demoExerciseName && (
         <ExerciseDemoModal
           videoUrl={demoVideoUrl}
@@ -660,10 +666,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  cta: {
-    position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: spacing.lg,
+  ctaBar: {
+    paddingHorizontal: layout.pagePadding,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.base,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
 });

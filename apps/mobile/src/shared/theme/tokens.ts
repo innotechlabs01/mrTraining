@@ -19,6 +19,8 @@ export const colors = {
   primaryFaint: '#15AAF20F', // MR Blue @0.06 — subtle pressed/active feedback (hex8)
   overlay: '#00000099', // Black @0.6 — scrims over media and modals (hex8)
   secondary: '#3B9EFF', // Data-viz / macro secondary (carbs), sparingly
+  dataTeal: '#00BFA5', // Data-viz secondary series (CVD-safe, brand guidelines §9)
+  dataViolet: '#7C4DFF', // Data-viz tertiary series (CVD-safe, brand guidelines §9)
   text: '#FFFFFF', // Primary text (WCAG AA on all surfaces)
   textSecondary: '#9CA3AF', // Secondary text, captions, placeholders (gray-400)
   success: '#34D399', // emerald-500
@@ -61,17 +63,17 @@ export const fontFamilies = {
 } as const;
 
 export const typography = {
-  // Unified type scale (Inter, tracking-tight for display)
-  display: { fontFamily: fontFamilies.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.02, textTransform: 'uppercase' as const },
-  h1: { fontFamily: fontFamilies.displayBold, fontSize: 30, lineHeight: 36, letterSpacing: -0.01, textTransform: 'uppercase' as const },
-  h2: { fontFamily: fontFamilies.displayBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.01, textTransform: 'uppercase' as const },
+  // Unified type scale (Inter, tracking in RN points — never CSS em)
+  display: { fontFamily: fontFamilies.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.7, textTransform: 'uppercase' as const },
+  h1: { fontFamily: fontFamilies.displayBold, fontSize: 30, lineHeight: 36, letterSpacing: -0.3, textTransform: 'uppercase' as const },
+  h2: { fontFamily: fontFamilies.displayBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.25, textTransform: 'uppercase' as const },
   h3: { fontFamily: fontFamilies.heading, fontSize: 20, lineHeight: 26, letterSpacing: 0 },
   h4: { fontFamily: fontFamilies.heading, fontSize: 17, lineHeight: 22, letterSpacing: 0 },
   bodyLG: { fontFamily: fontFamilies.body, fontSize: 16, lineHeight: 26, letterSpacing: 0 },
   body: { fontFamily: fontFamilies.body, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
-  bodySmall: { fontFamily: fontFamilies.body, fontSize: 13, lineHeight: 18, letterSpacing: 0.01 },
-  caption: { fontFamily: fontFamilies.bodyMedium, fontSize: 11, lineHeight: 15, letterSpacing: 0.02 },
-  overline: { fontFamily: fontFamilies.heading, fontSize: 10, lineHeight: 14, letterSpacing: 0.1, textTransform: 'uppercase' as const },
+  bodySmall: { fontFamily: fontFamilies.body, fontSize: 13, lineHeight: 18, letterSpacing: 0.15 },
+  caption: { fontFamily: fontFamilies.bodyMedium, fontSize: 11, lineHeight: 15, letterSpacing: 0.25 },
+  overline: { fontFamily: fontFamilies.heading, fontSize: 10, lineHeight: 14, letterSpacing: 1.2, textTransform: 'uppercase' as const },
   // Component-specific aliases
   title: { fontFamily: fontFamilies.heading, fontSize: 20, lineHeight: 26, letterSpacing: 0 },
   bodyStrong: { fontFamily: fontFamilies.bodySemiBold, fontSize: 14, lineHeight: 22, letterSpacing: 0 },
@@ -80,18 +82,18 @@ export const typography = {
     fontFamily: fontFamilies.heading,
     fontSize: 13,
     lineHeight: 16,
-    letterSpacing: 0.08,
+    letterSpacing: 1.0,
     textTransform: 'uppercase' as const,
   },
-  statsNumber: { fontFamily: fontFamilies.displayBlack, fontSize: 36, lineHeight: 36, letterSpacing: -0.02 },
+  statsNumber: { fontFamily: fontFamilies.displayBlack, fontSize: 36, lineHeight: 36, letterSpacing: -0.7, fontVariant: ['tabular-nums'] as FontVariant[] },
   // v2 metric display scale (big scoreboard numerals, tabular-nums)
-  metricXL: { fontFamily: fontFamilies.displayBlack, fontSize: 56, lineHeight: 56, letterSpacing: -0.03, fontVariant: ['tabular-nums'] as FontVariant[] },
-  metricLG: { fontFamily: fontFamilies.displayBlack, fontSize: 44, lineHeight: 44, letterSpacing: -0.025, fontVariant: ['tabular-nums'] as FontVariant[] },
-  metricMD: { fontFamily: fontFamilies.displayBlack, fontSize: 32, lineHeight: 32, letterSpacing: -0.02, fontVariant: ['tabular-nums'] as FontVariant[] },
-  metricSM: { fontFamily: fontFamilies.displayBlack, fontSize: 24, lineHeight: 28, letterSpacing: -0.015, fontVariant: ['tabular-nums'] as FontVariant[] },
+  metricXL: { fontFamily: fontFamilies.displayBlack, fontSize: 56, lineHeight: 56, letterSpacing: -1.7, fontVariant: ['tabular-nums'] as FontVariant[] },
+  metricLG: { fontFamily: fontFamilies.displayBlack, fontSize: 44, lineHeight: 44, letterSpacing: -1.1, fontVariant: ['tabular-nums'] as FontVariant[] },
+  metricMD: { fontFamily: fontFamilies.displayBlack, fontSize: 32, lineHeight: 32, letterSpacing: -0.6, fontVariant: ['tabular-nums'] as FontVariant[] },
+  metricSM: { fontFamily: fontFamilies.displayBlack, fontSize: 24, lineHeight: 28, letterSpacing: -0.35, fontVariant: ['tabular-nums'] as FontVariant[] },
   // Premium hero variants
-  heroMetric: { fontFamily: fontFamilies.displayBlack, fontSize: 72, lineHeight: 72, letterSpacing: -0.04, fontVariant: ['tabular-nums'] as FontVariant[] },
-  heroMetricSub: { fontFamily: fontFamilies.bodyMedium, fontSize: 14, lineHeight: 20, letterSpacing: 0.02, textTransform: 'uppercase' as const },
+  heroMetric: { fontFamily: fontFamilies.displayBlack, fontSize: 72, lineHeight: 72, letterSpacing: -2.8, fontVariant: ['tabular-nums'] as FontVariant[] },
+  heroMetricSub: { fontFamily: fontFamilies.bodyMedium, fontSize: 14, lineHeight: 20, letterSpacing: 0.4, textTransform: 'uppercase' as const },
 } as const;
 
 export const spacing = {
@@ -114,12 +116,12 @@ export const radius = {
 } as const;
 
 export const shadows = {
-  sm: { shadowColor: '#000000', shadowOpacity: 0.15, shadowRadius: 8, elevation: 2 },
-  md: { shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 16, elevation: 6 },
-  lg: { shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 24, elevation: 10 },
-  xl: { shadowColor: '#000000', shadowOpacity: 0.4, shadowRadius: 32, elevation: 14 },
-  glow: { shadowColor: '#15AAF2', shadowOpacity: 0.3, shadowRadius: 20, elevation: 8 },
-  glowStrong: { shadowColor: '#15AAF2', shadowOpacity: 0.5, shadowRadius: 32, elevation: 16 },
+  sm: { shadowColor: '#000000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 2 },
+  md: { shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 16, elevation: 6 },
+  lg: { shadowColor: '#000000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 24, elevation: 10 },
+  xl: { shadowColor: '#000000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.4, shadowRadius: 32, elevation: 14 },
+  glow: { shadowColor: '#15AAF2', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 20, elevation: 8 },
+  glowStrong: { shadowColor: '#15AAF2', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.5, shadowRadius: 32, elevation: 16 },
 } as const;
 
 /** Layout tokens — local definition for Hermes module shape stability.

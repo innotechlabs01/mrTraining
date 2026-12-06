@@ -110,9 +110,26 @@ export default function LandingPage({ previewData }: { previewData?: LandingData
 
   if (loadState === 'loading') {
     return (
-      <main className="ig-root">
-        <div className="ig-loading" style={{ minHeight: '100vh', alignItems: 'center' }}>
-          <div className="ig-spinner" role="status" aria-label={t('landing.loading')} />
+      <main className="ig-root min-h-screen animate-pulse" role="status" aria-label={t('landing.loading')}>
+        <div className="ig-container py-8 space-y-12">
+          <div className="flex items-center justify-between">
+            <div className="h-10 w-32 rounded-lg bg-surface-2" />
+            <div className="hidden md:flex gap-6">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-4 w-16 rounded bg-surface-2" />
+              ))}
+            </div>
+            <div className="h-10 w-28 rounded-lg bg-surface-2" />
+          </div>
+          <div className="pt-16 space-y-6 max-w-2xl">
+            <div className="h-12 w-3/4 rounded-lg bg-surface-2" />
+            <div className="h-6 w-2/3 rounded bg-surface-2" />
+            <div className="grid grid-cols-3 gap-4 pt-6">
+              <div className="h-20 rounded-xl bg-surface-2" />
+              <div className="h-20 rounded-xl bg-surface-2" />
+              <div className="h-20 rounded-xl bg-surface-2" />
+            </div>
+          </div>
         </div>
       </main>
     );

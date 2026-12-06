@@ -19,6 +19,19 @@
 - [ ] T-001.8: security-hacker — Firebase ID token, secrets, RLS, registration-with-code, no Clerk residue mobile.
 
 ## In Progress
+- [x] T-UI-1: dev-react-native + ux-ui — Design System Fitness-Pro foundation & P0 shared fixes (tokens pt letterSpacing + shadowOffset + tabular-nums + CVD data-viz, AnimatedPressable haptics, Badge View style fn + error contrast, PrimaryButton error retry + primaryPressed, Card premium variant, ContinueWorkoutCard PlayIcon/ClockIcon contrast, ActivityRings radii, PRCelebrationAnimation worklet fix, RestTimer tabular-nums + i18n, GlassDock active indicator + haptics, ProgressBar/DayStrip motion + tabular-nums).
+- [x] T-UI-2: dev-react-native + ux-ui — Gym-floor execution & detail overhaul: fixed `WorkoutDetailScreen` crash + sticky Start CTA; fixed `RepCounter` manual `+` + glyph size; synced `WeightInput`; pinned `WorkoutExecutionScreen` Complete Set CTA + `usePreventRemove`; added `-15s/+15s` pills to `RestOverlay`.
+- [x] T-UI-3: dev-react-native + ux-ui — `TodayScreen` + `RunningExecutionScreen` scoreboard: tappable `QuickAction` with SVG icons + `Skeleton.Screen`/retryable error; `RunningExecutionScreen` upgraded to 72pt/32pt `tabular-nums` athletic scoreboard + docked controls.
+- [x] T-UI-4: dev-react-native + ux-ui — Unified 5 AthleteTabs: fixed `ProfileScreen` invisible icons + PTR/skeleton; unblocked `RecoveryScreen` manual check-in without watch + 1-tap 1-10 pill grid + 1 CTA rule; fixed `HistoryScreen` 2-CTA violation + 44pt touch target; wired `ProgressScreen` `period` filter + skeleton + horizontal scroll.
+- [x] T-UI-5: dev-react-native + ux-ui — First impression & UI hygiene: fixed `OnboardingSlidersScreen` Dynamic Island `skipBtn` inset; full-bleed `WelcomeScreen` hero; replaced 7 TSX emojis with SVG icons; fixed `BadgeUnlockToast` inset/border, `ScreenHeader` sub-variant, `Input` focus forwarding.
+- [x] T-UI-7: dev-react-native + ux-ui — Ola 2 Visual Fitness-Pro: `ActivityRings` animados con Reanimated (`withTiming` 800ms), PRs reales (`usePRs`) conectados + eliminado `FlashList` vertical anidado en `TodayScreen`, y normalizado stroke `2px` en `icons/index.tsx`.
+- [x] T-UI-8: dev-react-native + ux-ui — Ola 3 Skeleton shimmer fix (`Skeleton.tsx` shimmer standalone + `ShimmerContext` sin doble opacidad), `StatGrid` `empty` prop, y reemplazo de `ActivityIndicator` full-screen por `Skeleton` en `MyTicketsScreen`, `TicketChatScreen`, `MembershipPlansListScreen`.
+- [x] T-UI-9: dev-react-native + ux-ui — Ola 3 Higiene de tokens & cohesión de cards: `Paywall.tsx` migrado 100% a `tokens.ts` + `react-native-safe-area-context`, `IntervalTracker.tsx` sin hexes hardcoded, y `SessionListCard.tsx` con `AnimatedPressable` + hápticos.
+- [x] T-UI-W1: dev-front + ux-ui — Web Design System & Typography P0 (`apps/web`): fixed `next/font` vars in `globals.css` + `tailwind.config.ts`, unified dark surface ramp with mobile AthletePro (`#0B0F0E`/`#151B19`/`#1C2320`), added CVD-safe `data.teal`/`data.violet`, synced `<Toaster theme="system" />`.
+- [x] T-UI-W2: dev-front + ux-ui — Web Primitives WCAG AA (`apps/web`): fixed `Button.tsx` primary contrast (`text-text-inverse` 7.7:1 AAA) + `icon` min target, fixed `Card.tsx` header/footer spacing.
+- [x] T-UI-W3: dev-front + ux-ui — Rebrand Panel Admin (`apps/web`): migrated `admin/layout.tsx`, `FitFlowSidebar.tsx`, `FitFlowHeader.tsx` from legacy orange "Fitflow" (`#E07A3D`) to MR Training (`#15AAF2`, semantic surfaces, MR logo, Spanish copy).
+- [x] T-UI-W4: dev-front + ux-ui — Coach OS Dashboard & Chrome (`apps/web`): `CoachDashboard.tsx` skeleton + Light/Dark semantic tokens + unified ES + `next/link`; `TopBar.tsx` dynamic route title + ES date + `lg:left-64`; `CoachSidebar.tsx` grouped into 3 sections (`Entrenamiento`, `Negocio`, `Marca y Soporte`).
+- [x] T-UI-W5: dev-front + ux-ui — Web Landings (`apps/web`): unified `MR Training` branding, WCAG AA CTAs, real `disabled` button, `LandingPage.tsx` skeleton, removed unloaded `'Oswald'` from `landing.css`.
 - [x] T-001.9: dev-database — `441_user_identities_rls.sql` RLS + GRANT (committed 8d0e63c)
 - [x] T-001: Migrar auth mobile de Clerk a Firebase (architect done)
 - [x] T-001.1: dev-database — migración `440_firebase_auth_user_identities.sql` aplicada + synced (committed 150a863). **Gap:** sin RLS/GRANT `user_identities` → T-001.9.
@@ -27,6 +40,8 @@
 
 ## Review
 - [ ] T-001: QA <pending> | code-reviewer <pending> | security-hacker <pending>
+- [ ] T-UI-6 / T-UI-10: qa — `apps/mobile` verificado: `tsc --noEmit` (0 errores) + `npm test` 113/113 suites (643/643 tests) verdes tras Ola 1, Ola 2 y Ola 3. **Pendiente validación visual en simulador iOS / dispositivo Android real con Maestro** (MCP mobile no disponible en esta sesión).
+- [x] T-UI-W6: qa — `apps/web` verificado: `tsc --noEmit` (0 errores), Jest 38/38 suites (282/282 tests) verdes, `pnpm build` (Next.js producción) verde. Listo para USER GATE.
 
 ## Done
 - [ ]

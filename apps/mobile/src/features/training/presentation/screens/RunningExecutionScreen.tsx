@@ -108,32 +108,128 @@ export function RunningExecutionScreen() {
         {sync.pendingCount > 0 && (
           <PendingSyncBadge count={sync.pendingCount} accessibilityLabel={tw.pendingSync} />
         )}
-        <View style={styles.card}>
-          <Metric label={tw.timeElapsed} value={`${Math.floor(run.durationSeconds / 60)}:${String(run.durationSeconds % 60).padStart(2, '0')}`} />
-          <Metric label={tw.distanceLabel} value={`${run.distanceKm.toFixed(2)} km`} />
-          <Metric label={tw.paceLabel} value={`${run.pace} min/km`} />
+        <View style={styles.scoreboard}>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, run.isPaused ? styles.statusPaused : styles.statusLive]} />
+            <Text style={styles.statusLabel}>
+              {run.isPaused ? 'EN PAUSA' : 'EN CURSO'}
+            </Text>
+          </View>
+          <View style={styles.heroBlock}>
+            <Text style={styles.heroLabel}>{tw.timeElapsed}</Text>
+            <Text style={styles.heroValue}>
+              {`${Math.floor(run.durationSeconds / 60)}:${String(run.durationSeconds % 60).padStart(2, '0')}`}
+            </Text>
+          </View>
+          <View style={styles.splitRow}>
+            <View style={styles.splitMetric}>
+              <Text style={styles.splitLabel}>{tw.distanceLabel}</Text>
+              <Text style={styles.splitValue}>{run.distanceKm.toFixed(2)}</Text>
+              <Text style={styles.splitUnit}>KM</Text>
+            </View>
+            <View style={styles.splitDivider} />
+            <View style={styles.splitMetric}>
+              <Text style={styles.splitLabel}>{tw.paceLabel}</Text>
+              <Text style={styles.splitValue}>{run.pace}</Text>
+              <Text style={styles.splitUnit}>MIN/KM</Text>
+            </View>
+          </View>
         </View>
-        <PrimaryButton
-          label={run.isPaused ? tw.resumeButton : tw.pauseButton}
-          onPress={run.togglePause}
-          variant="outline"
-          disabled={sync.isSyncing || run.isSaving || sync.status === 'completed'}
-        />
-        <PrimaryButton label={tw.finishButton} onPress={() => void handleFinish()} loading={sync.isSyncing || run.isSaving} disabled={sync.status === 'completed'} />
       </ScrollView>
+      <View style={styles.controlsBar}>
+        <View style={styles.controlHalf}>
+          <PrimaryButton
+            label={run.isPaused ? tw.resumeButton : tw.pauseButton}
+            onPress={run.togglePause}
+            variant="outline"
+            size="lg"
+            disabled={sync.isSyncing || run.isSaving || sync.status === 'completed'}
+          />
+        </View>
+        <View style={styles.controlHalf}>
+          <PrimaryButton
+            label={tw.finishButton}
+            size="lg"
+            onPress={() => void handleFinish()}
+            loading={sync.isSyncing || run.isSaving}
+            disabled={sync.status === 'completed'}
+          />
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return <View style={styles.metricRow}><Text style={styles.body}>{label}</Text><Text style={styles.title}>{value}</Text></View>;
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, borderWidth: 1, borderColor: colors.border },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
   title: { ...typography.h4, color: colors.text },
   body: { ...typography.body, color: colors.textSecondary },
-  metricRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  scoreboard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.full,
+  },
+  statusLive: { backgroundColor: colors.success },
+  statusPaused: { backgroundColor: colors.warning },
+  statusLabel: { ...typography.overline, color: colors.textSecondary },
+  heroBlock: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  heroLabel: { ...typography.overline, color: colors.textSecondary },
+  heroValue: { ...typography.heroMetric, color: colors.text },
+  splitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  splitMetric: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  splitDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 52,
+    backgroundColor: colors.border,
+  },
+  splitLabel: { ...typography.overline, color: colors.textSecondary },
+  splitValue: { ...typography.metricMD, color: colors.primary },
+  splitUnit: { ...typography.overline, color: colors.textSecondary },
+  controlsBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  controlHalf: { flex: 1 },
 });

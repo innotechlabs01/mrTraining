@@ -1,7 +1,8 @@
 import React, { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors, layout, radius, spacing, typography } from '../../theme/tokens';
-import { BarbellIcon, PlayIcon, ChevronRightIcon } from '../icons';
+import { BarbellIcon, ChevronRightIcon } from '../icons';
+import { AnimatedPressable } from './AnimatedPressable';
 import { ProgressBar } from './ProgressBar';
 
 type Props = {
@@ -15,14 +16,10 @@ type Props = {
 
 /** Workout/session row with real progress. No fabricated values. */
 export const SessionListCard = memo(function SessionListCard({ title, meta, progress, duration, onPress }: Props) {
-  return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}
-    >
+  const inner = (
+    <>
       <View style={styles.leading}>
-        <BarbellIcon size={20} color={colors.textSecondary} />
+        <BarbellIcon size={20} color={colors.primary} />
       </View>
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={1}>
@@ -35,13 +32,27 @@ export const SessionListCard = memo(function SessionListCard({ title, meta, prog
       </View>
       {onPress ? (
         <View style={styles.trailing}>
-          <PlayIcon size={18} color={colors.primary} />
-          <ChevronRightIcon size={16} color={colors.textSecondary} />
+          <ChevronRightIcon size={18} color={colors.textSecondary} />
         </View>
       ) : null}
-    </Pressable>
+    </>
   );
-})
+
+  if (!onPress) {
+    return <View style={styles.row}>{inner}</View>;
+  }
+
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      haptic="selection"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      {inner}
+    </AnimatedPressable>
+  );
+});
 
 const styles = StyleSheet.create({
   row: {
@@ -66,8 +77,8 @@ const styles = StyleSheet.create({
   },
   body: { flex: 1, gap: spacing.sm },
   title: { ...typography.bodyStrong, color: colors.text, fontSize: 15 },
-  meta: { ...typography.caption, color: colors.textSecondary },
+  meta: { ...typography.caption, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   noData: { ...typography.caption, color: colors.border, fontSize: 14 },
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  trailing: { alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: colors.surfaceRaised },
 });

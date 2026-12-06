@@ -81,6 +81,10 @@ module.exports = {
         success: '#34D399',
         error: '#FF5A5F',
         warning: '#FBBF24',
+        data: {
+          teal: '#00BFA5',
+          violet: '#7C4DFF',
+        },
         semantic: {
           success: 'var(--color-success)',
           'success-soft': 'var(--color-success-soft)',
@@ -112,9 +116,9 @@ module.exports = {
         },
       },
       fontFamily: {
-        display: ['Montserrat', ...fontFamily.sans],
-        body: ['Inter', ...fontFamily.sans],
-        mono: ['JetBrains Mono', ...fontFamily.mono],
+        display: ['var(--font-display)', 'Montserrat', ...fontFamily.sans],
+        body: ['var(--font-body)', 'Inter', ...fontFamily.sans],
+        mono: ['var(--font-mono)', 'JetBrains Mono', ...fontFamily.mono],
       },
       fontSize: {
         display: ['48px', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '800' }],

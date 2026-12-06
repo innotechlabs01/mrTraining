@@ -381,7 +381,7 @@ export function HistoryScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -401,13 +401,15 @@ export function HistoryScreen() {
           </Text>
           <View style={styles.runCtaRow}>
             <Pressable
-              style={styles.runCta}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.runCta, pressed && styles.runCtaPressed]}
               onPress={() => navigation.navigate('RunRecording')}
             >
               <Text style={styles.runCtaText}>Grabar carrera con GPS</Text>
             </Pressable>
             <Pressable
-              style={[styles.runCta, styles.runCtaSecondary]}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.runCta, styles.runCtaSecondary, pressed && styles.runCtaPressed]}
               onPress={() => navigation.navigate('RunningWorkoutList')}
             >
               <Text style={styles.runCtaSecondaryText}>Entrenos de Running</Text>
@@ -772,7 +774,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: layout.pagePadding,
     paddingTop: spacing.lg,
-    paddingBottom: 112,
+    paddingBottom: spacing.xl,
   },
   runCtaRow: {
     flexDirection: 'row',
@@ -781,26 +783,33 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   runCta: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.primary,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  runCtaPressed: {
+    opacity: 0.75,
+  },
   runCtaSecondary: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: `${colors.primary}60`,
+    borderColor: colors.border,
   },
   runCtaText: {
-    color: colors.onPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  runCtaSecondaryText: {
+    ...typography.caption,
     color: colors.primary,
     fontSize: 13,
-    fontWeight: '700',
+  },
+  runCtaSecondaryText: {
+    ...typography.caption,
+    color: colors.text,
+    fontSize: 13,
   },
   pageHeader: {
     marginBottom: spacing.xxl ?? spacing.lg * 3,

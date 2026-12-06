@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View, type ViewProps } from 'react-native';
-import { colors, layout, radius, shadows } from '../../theme/tokens';
+import { colors, layout, radius, shadows, withAlpha } from '../../theme/tokens';
 import { AnimatedPressable } from './AnimatedPressable';
 
 type Props = ViewProps & {
@@ -31,6 +31,7 @@ export function Card({
     styles.card,
     variant === 'elevated' && styles.elevated,
     variant === 'outlined' && styles.outlined,
+    variant === 'premium' && styles.premium,
     interactive && !disabled && !loading && pressed && styles.pressed,
     disabled && styles.disabled,
     selected && styles.selected,
@@ -83,6 +84,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: layout.cardPadding,
+    overflow: 'hidden',
     ...shadows.sm,
   },
   elevated: { ...shadows.md },
@@ -103,7 +105,7 @@ const styles = StyleSheet.create({
   empty: { opacity: 0.5 },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.2)',
+    backgroundColor: withAlpha(colors.base, 0.35),
     alignItems: 'center',
     justifyContent: 'center',
   },

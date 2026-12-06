@@ -46,7 +46,9 @@ beforeEach(() => {
 it('records against the server session ID and renders measured metrics', () => {
   const screen = render(<RunningExecutionScreen />);
   expect(mockRun).toHaveBeenCalledWith('server-session', true);
-  expect(screen.getByText('0.30 km')).toBeTruthy();
+  expect(screen.getByText('0.30')).toBeTruthy();
+  expect(screen.getByText('KM')).toBeTruthy();
+  expect(screen.getByText('5:00')).toBeTruthy();
   expect(screen.getByText('1:30')).toBeTruthy();
 });
 

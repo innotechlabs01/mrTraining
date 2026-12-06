@@ -16,12 +16,10 @@ import {
   View,
   ScrollView,
   Pressable,
-  SafeAreaView,
-  StyleProp,
-  ViewStyle,
-  TextStyle,
-  useColorScheme,
+  type ViewStyle,
+  type TextStyle,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   LockIcon,
@@ -35,6 +33,7 @@ import {
   layout,
   typography,
   radius,
+  withAlpha,
 } from '../../../shared/theme/tokens';
 import { texts } from '../../../shared/i18n/texts';
 import type { PremiumFeature } from '../domain/subscription';
@@ -70,8 +69,6 @@ const PAYWALL_FEATURES: PremiumFeature[] = [
 
 export function Paywall({ onPurchaseComplete }: Props = {}) {
   const navigation = useNavigation<any>();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme !== 'light';
 
   const handleSubscribePress = useCallback(() => {
     if (onPurchaseComplete) {
@@ -82,7 +79,7 @@ export function Paywall({ onPurchaseComplete }: Props = {}) {
   }, [onPurchaseComplete, navigation]);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? colors.base : '#FFFFFF' }]}>
+    <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -96,20 +93,10 @@ export function Paywall({ onPurchaseComplete }: Props = {}) {
           <Text style={styles.eyebrow}>
             {texts.screens.membershipScreen.statusNone}
           </Text>
-          <Text
-            style={[
-              styles.title,
-              { color: isDark ? colors.text : '#0B0F0E' },
-            ]}
-          >
+          <Text style={styles.title}>
             Acceso premium bloqueado
           </Text>
-          <Text
-            style={[
-              styles.subtitle,
-              { color: isDark ? colors.textSecondary : '#4B5563' },
-            ]}
-          >
+          <Text style={styles.subtitle}>
             Desbloquea métricas avanzadas, planes de entrenamiento
             especializados y mensajería directa con tu coach.
           </Text>
@@ -117,36 +104,18 @@ export function Paywall({ onPurchaseComplete }: Props = {}) {
 
         {/* Features list */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Lo que incluí́s con Premium</Text>
+          <Text style={styles.sectionTitle}>Lo que incluís con Premium</Text>
           <View style={styles.featuresList}>
             {PAYWALL_FEATURES.map((feature) => (
-              <View
-                key={feature.id}
-                style={[
-                  styles.featureRow,
-                  {
-                    backgroundColor: isDark ? colors.surface : '#F5F5F7',
-                  },
-                ]}
-              >
+              <View key={feature.id} style={styles.featureRow}>
                 <View style={styles.checkWrap}>
                   <CheckIcon size={20} color={colors.success} />
                 </View>
                 <View style={styles.featureBody}>
-                  <Text
-                    style={[
-                      styles.featureTitle,
-                      { color: isDark ? colors.text : '#0B0F0E' },
-                    ]}
-                  >
+                  <Text style={styles.featureTitle}>
                     {feature.title}
                   </Text>
-                  <Text
-                    style={[
-                      styles.featureDescription,
-                      { color: isDark ? colors.textSecondary : '#4B5563' },
-                    ]}
-                  >
+                  <Text style={styles.featureDescription}>
                     {feature.description}
                   </Text>
                 </View>
@@ -160,21 +129,11 @@ export function Paywall({ onPurchaseComplete }: Props = {}) {
 
         {/* Plan / CTA */}
         <View style={styles.ctaSection}>
-          <Text
-            style={[
-              styles.planTitle,
-              { color: isDark ? colors.text : '#0B0F0E' },
-            ]}
-          >
+          <Text style={styles.planTitle}>
             Planes de Entrenamiento
           </Text>
           <Text style={styles.planPrice}>Asignado por tu Coach</Text>
-          <Text
-            style={[
-              styles.planSubtitle,
-              { color: isDark ? colors.textSecondary : '#4B5563' },
-            ]}
-          >
+          <Text style={styles.planSubtitle}>
             Consulta tu plan de entrenamiento asignado y activa tu acceso.
           </Text>
           <PrimaryButton
@@ -186,42 +145,25 @@ export function Paywall({ onPurchaseComplete }: Props = {}) {
         </View>
 
         {/* Secondary actions */}
-        <View
-          style={[
-            styles.secondaryActions,
-            {
-              borderTopColor: isDark ? colors.border : '#E5E7EB',
-            },
-          ]}
-        >
+        <View style={styles.secondaryActions}>
           <Pressable
             accessibilityRole="button"
             onPress={() => {}}
             hitSlop={layout.touchTarget / 2}
             style={styles.secondaryBtn}
           >
-            <Text
-              style={[
-                styles.secondaryText,
-                { color: isDark ? colors.primary : '#15AAF2' },
-              ]}
-            >
+            <Text style={styles.secondaryText}>
               Restaurar compra
             </Text>
           </Pressable>
-          <View style={[styles.divider, { backgroundColor: isDark ? colors.border : '#E5E7EB' }]} />
+          <View style={styles.divider} />
           <Pressable
             accessibilityRole="button"
             onPress={() => {}}
             hitSlop={layout.touchTarget / 2}
             style={styles.secondaryBtn}
           >
-            <Text
-              style={[
-                styles.secondaryText,
-                { color: isDark ? colors.primary : '#15AAF2' },
-              ]}
-            >
+            <Text style={styles.secondaryText}>
               Ayuda y soporte
             </Text>
           </Pressable>
@@ -236,6 +178,7 @@ export function Paywall({ onPurchaseComplete }: Props = {}) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.base,
   },
   scrollContent: {
     padding: layout.pagePadding,
@@ -251,7 +194,7 @@ const styles = StyleSheet.create({
     width: PAYWALL_ICON_SIZE,
     height: PAYWALL_ICON_SIZE,
     borderRadius: PAYWALL_ICON_SIZE / 2,
-    backgroundColor: `${colors.primary}15`,
+    backgroundColor: withAlpha(colors.primary, 0.12),
     justifyContent: 'center',
     alignItems: 'center',
   } as ViewStyle,
@@ -263,12 +206,13 @@ const styles = StyleSheet.create({
   } as TextStyle,
   title: {
     ...typography.h2,
-    fontWeight: '800',
+    color: colors.text,
     textAlign: 'center',
     lineHeight: 30,
   } as TextStyle,
   subtitle: {
     ...typography.body,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 24,
     paddingHorizontal: spacing.sm,
@@ -287,6 +231,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    backgroundColor: colors.surface,
     paddingVertical: spacing.sm,
     borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
@@ -296,7 +241,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: `${colors.success}15`,
+    backgroundColor: withAlpha(colors.success, 0.12),
     justifyContent: 'center',
     alignItems: 'center',
   } as ViewStyle,
@@ -305,10 +250,12 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   featureTitle: {
     ...typography.bodyStrong,
+    color: colors.text,
     marginBottom: 2,
   } as TextStyle,
   featureDescription: {
     ...typography.bodySmall,
+    color: colors.textSecondary,
     lineHeight: 18,
   } as TextStyle,
   chevronWrap: {
@@ -321,7 +268,7 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   planTitle: {
     ...typography.h3,
-    fontWeight: '800',
+    color: colors.text,
   } as TextStyle,
   planPrice: {
     ...typography.metricLG,
@@ -329,6 +276,7 @@ const styles = StyleSheet.create({
   } as TextStyle,
   planSubtitle: {
     ...typography.caption,
+    color: colors.textSecondary,
     textAlign: 'center',
   } as TextStyle,
   secondaryActions: {
@@ -337,6 +285,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
     paddingTop: spacing.md,
     minHeight: layout.touchTarget + 16,
   } as ViewStyle,
@@ -348,9 +297,11 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   secondaryText: {
     ...typography.bodySmall,
+    color: colors.primary,
   } as TextStyle,
   divider: {
     width: StyleSheet.hairlineWidth,
     height: 20,
+    backgroundColor: colors.border,
   } as ViewStyle,
 });

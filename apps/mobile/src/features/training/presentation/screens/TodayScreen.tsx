@@ -40,7 +40,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useUser } from '@infrastructure/auth/firebaseAuthHooks';
 import { useQuery } from '@tanstack/react-query';
 
-import { useStreak } from '../../../gamification/hooks';
+import { useStreak, usePRs } from '../../../gamification/hooks';
 
 import { smartClient as apiClient } from '../../../../infrastructure/api/client';
 
@@ -50,13 +50,19 @@ import {
   radius,
   spacing,
   typography,
+  withAlpha,
 } from '../../../../shared/theme/tokens';
 
 import { EmptyState } from '../../../../shared/components/ui/EmptyState';
 import { SectionHeader } from '../../../../shared/components/ui/SectionHeader';
-import { ChallengeHomeCard } from '../../../../shared/components/ui/ChallengeHomeCard';
-import { MetricCard } from '../../../../shared/components/ui/MetricCard';
-import { InfoIcon } from '../../../../shared/components/icons';
+import { Skeleton } from '../../../../shared/components/ui/Skeleton';
+import {
+  BellIcon,
+  ChartBarIcon,
+  DumbbellIcon,
+  InfoIcon,
+  PlayIcon,
+} from '../../../../shared/components/icons';
 import { AnimatedPressable } from '../../../../shared/components/ui/AnimatedPressable';
 import { AthleteTourModal } from '../components/AthleteTourModal';
 
@@ -163,12 +169,18 @@ function QuickAction({
   icon: React.ReactNode;
 }) {
   return (
-    <View style={styles.quickItem}>
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      haptic="selection"
+      onPress={onPress}
+      style={styles.quickItem}
+    >
       <View style={styles.quickWrap}>
         {icon}
       </View>
-      <Text style={styles.quickLabel}>{label}</Text>
-    </View>
+      <Text style={styles.quickLabel} numberOfLines={1}>{label}</Text>
+    </AnimatedPressable>
   );
 }
 
@@ -201,9 +213,10 @@ export function TodayScreen() {
   });
 
   /**
-   * Gamification (streak) — lightweight hook.
+   * Gamification (streak + PRs) — lightweight hooks.
    */
   const { data: streakData } = useStreak();
+  const { data: prs = [] } = usePRs();
 
   const streak = Math.max(0, safeNumber(streakData?.current));
 
@@ -237,7 +250,10 @@ export function TodayScreen() {
     navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
 
   const handleOpenWorkout = useCallback(() => {
-    if (!firstWorkout) return;
+    if (!firstWorkout) {
+      rootNav?.navigate('Workouts');
+      return;
+    }
     rootNav?.navigate('WorkoutDetail', {
       workoutId: firstWorkout.id,
     });
@@ -281,7 +297,7 @@ export function TodayScreen() {
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={['top']}
     >
       <ScrollView
         style={styles.scrollView}
@@ -305,144 +321,113 @@ export function TodayScreen() {
           onProfile={() => navigation.navigate('Profile')}
         />
 
-        {/* 2. Primary action: continue training */}
-        {firstWorkout ? (
-          <ContinueWorkoutCard
-            name={firstWorkout.contentName}
-            progress={clampProgress(firstWorkout.progress)}
-            exerciseCount={Math.max(
-              0,
-              safeNumber(firstWorkout.exerciseCount),
-            )}
-            durationMin={Math.max(
-              0,
-              safeNumber(firstWorkout.estimatedMinutes),
-            )}
-            onPress={handleOpenWorkout}
-          />
-        ) : null}
-
-        {/* 3. Readiness compact */}
-        <AthleteTodaySummary
-          athleteId={user?.id ?? ''}
-          move={moveProgress}
-          exercise={exerciseProgress}
-          recovery={recoveryProgress}
-          streak={streak}
-          streakInactive={streak === 0}
-        />
-
-        {/* 4. Quick actions row */}
-        <View style={styles.quickActions}>
-          <QuickAction
-            label={t.quickContinue}
-            onPress={handleOpenWorkout}
-            icon={
-              <View style={styles.quickIcon}>
-                <View style={styles.quickIconBg} />
-              </View>
-            }
-          />
-          <QuickAction
-            label={t.quickExercises}
-            onPress={handleOpenExercises}
-            icon={
-              <View style={styles.quickIcon}>
-                <View style={styles.quickIconBg} />
-              </View>
-            }
-          />
-          <QuickAction
-            label={t.quickHistory}
-            onPress={handleOpenHistory}
-            icon={
-              <View style={styles.quickIcon}>
-                <View style={styles.quickIconBg} />
-              </View>
-            }
-          />
-          <QuickAction
-            label={t.quickMessages}
-            onPress={handleOpenMessages}
-            icon={
-              <View style={styles.quickIcon}>
-                <View style={styles.quickIconBg} />
-              </View>
-            }
-          />
-        </View>
-
-        {/* 5. Dashboard loading and failure states */}
         {isLoading && !data ? (
-          <EmptyState variant="loading" />
-        ) : null}
-
-        {isError && !data ? (
+          <Skeleton.Screen />
+        ) : isError && !data ? (
           <View style={styles.errorContainer}>
             <EmptyState
-              variant="empty"
+              variant="error"
               message={t.todayEmpty}
+              onRetry={() => void refetch()}
             />
           </View>
-        ) : null}
-
-        {!isLoading && !isError && !data ? (
-          <EmptyState variant="empty" message={t.todayEmpty} />
-        ) : null}
-
-        {/* 6. Scheduled sessions (FlashList for smooth scroll) */}
-        <View style={styles.section}>
-          <SectionHeader title={t.sessionsTitle} />
-          {todaySessions.length === 0 ? (
-            <>
-              <AnimatedPressable
-                accessibilityRole="button"
-                accessibilityLabel="Ver guía rápida de entrenamiento"
-                onPress={() => setTourVisible(true)}
-                style={styles.tourBanner}
-              >
-                <View style={styles.tourBannerIcon}>
-                  <InfoIcon size={20} color={colors.primary} />
-                </View>
-                <View style={styles.tourBannerText}>
-                  <Text style={styles.tourBannerTitle}>¿Nuevo en MR Training?</Text>
-                  <Text style={styles.tourBannerSubtitle}>Mira el tour rápido de 3 pasos para atletas →</Text>
-                </View>
-              </AnimatedPressable>
-
-              <EmptyState
-                variant="empty"
-                message={texts.screens.todaySections.sessionsEmpty}
+        ) : (
+          <>
+            {/* 2. Primary action: continue training */}
+            {firstWorkout ? (
+              <ContinueWorkoutCard
+                name={firstWorkout.contentName}
+                progress={clampProgress(firstWorkout.progress)}
+                exerciseCount={Math.max(
+                  0,
+                  safeNumber(firstWorkout.exerciseCount),
+                )}
+                durationMin={Math.max(
+                  0,
+                  safeNumber(firstWorkout.estimatedMinutes),
+                )}
+                onPress={handleOpenWorkout}
               />
-            </>
-          ) : (
-            <FlashList<TodaySession>
-              data={todaySessions}
-              renderItem={renderSessionItem}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.flashContent}
-              showsVerticalScrollIndicator={false}
+            ) : null}
+
+            {/* 3. Readiness compact */}
+            <AthleteTodaySummary
+              athleteId={user?.id ?? ''}
+              move={moveProgress}
+              exercise={exerciseProgress}
+              recovery={recoveryProgress}
+              streak={streak}
+              streakInactive={streak === 0}
             />
-          )}
-        </View>
 
-        {/* 7. PRs */}
-        <PRsSection
-          prs={[]}
-          onPress={handleOpenHistory}
-        />
+            {/* 4. Quick actions row */}
+            <View style={styles.quickActions}>
+              <QuickAction
+                label={t.quickContinue}
+                onPress={handleOpenWorkout}
+                icon={<PlayIcon size={22} color={colors.primary} />}
+              />
+              <QuickAction
+                label={t.quickExercises}
+                onPress={handleOpenExercises}
+                icon={<DumbbellIcon size={22} color={colors.primary} />}
+              />
+              <QuickAction
+                label={t.quickHistory}
+                onPress={handleOpenHistory}
+                icon={<ChartBarIcon size={22} color={colors.primary} />}
+              />
+              <QuickAction
+                label={t.quickMessages}
+                onPress={handleOpenMessages}
+                icon={<BellIcon size={22} color={colors.primary} />}
+              />
+            </View>
 
-        {/* 8. Active challenge (compact, below fold) — null hides the card */}
-        <View style={styles.section}>
-          <SectionHeader
-            title={t.challengesTitle}
-            action={{
-              label: t.challengesSeeAll,
-              onPress: () => rootNav?.navigate('Community'),
-            }}
-          />
-          <ChallengeHomeCard challenge={null} loading={false} />
-        </View>
+            {/* 5. Scheduled sessions */}
+            <View style={styles.section}>
+              <SectionHeader title={t.sessionsTitle} />
+              {todaySessions.length === 0 ? (
+                <>
+                  <AnimatedPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Ver guía rápida de entrenamiento"
+                    haptic="selection"
+                    onPress={() => setTourVisible(true)}
+                    style={styles.tourBanner}
+                  >
+                    <View style={styles.tourBannerIcon}>
+                      <InfoIcon size={20} color={colors.primary} />
+                    </View>
+                    <View style={styles.tourBannerText}>
+                      <Text style={styles.tourBannerTitle}>¿Nuevo en MR Training?</Text>
+                      <Text style={styles.tourBannerSubtitle}>Mira el tour rápido de 3 pasos para atletas →</Text>
+                    </View>
+                  </AnimatedPressable>
+
+                  <EmptyState
+                    variant="empty"
+                    message={texts.screens.todaySections.sessionsEmpty}
+                  />
+                </>
+              ) : (
+                <View style={styles.flashContent}>
+                  {todaySessions.map((item) => (
+                    <React.Fragment key={item.id}>
+                      {renderSessionItem({ item })}
+                    </React.Fragment>
+                  ))}
+                </View>
+              )}
+            </View>
+
+            {/* 6. PRs */}
+            <PRsSection
+              prs={prs}
+              onPress={handleOpenHistory}
+            />
+          </>
+        )}
       </ScrollView>
 
       {/* Athlete Onboarding Tour Modal */}
@@ -463,7 +448,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderColor: `${colors.primary}40`,
+    borderColor: withAlpha(colors.primary, 0.25),
     borderWidth: 1,
     borderRadius: radius.lg,
     padding: spacing.md,
@@ -473,7 +458,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: `${colors.primary}18`,
+    backgroundColor: withAlpha(colors.primary, 0.12),
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -497,38 +482,28 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: layout.pagePadding,
     paddingTop: spacing.md,
-    paddingBottom: 120,
-    gap: spacing.xl,
+    paddingBottom: spacing.xl,
+    gap: spacing.lg,
   },
   quickActions: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginVertical: spacing.md,
   },
   quickItem: {
     flex: 1,
     alignItems: 'center',
+    minHeight: 72,
   },
   quickWrap: {
     width: 56,
     height: 56,
     borderRadius: radius.lg,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
-  },
-  quickIcon: {
-    width: 24,
-    height: 24,
-  },
-  quickIconBg: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
   },
   quickLabel: {
     ...typography.caption,

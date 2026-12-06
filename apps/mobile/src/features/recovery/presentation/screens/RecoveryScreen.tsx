@@ -9,11 +9,12 @@
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, layout, spacing, typography } from '../../../../shared/theme/tokens';
+import { colors, layout, radius, spacing, typography } from '../../../../shared/theme/tokens';
+import { AnimatedPressable } from '../../../../shared/components/ui/AnimatedPressable';
 import { Card } from '../../../../shared/components/ui/Card';
 import { EmptyState } from '../../../../shared/components/ui/EmptyState';
-import { Input } from '../../../../shared/components/ui/Input';
 import { PrimaryButton } from '../../../../shared/components/ui/PrimaryButton';
+import { Skeleton } from '../../../../shared/components/ui/Skeleton';
 import { CheckIcon } from '../../../../shared/components/icons';
 import { texts } from '../../../../shared/i18n/texts';
 import { useRecoveryData } from '../../hooks/useRecoveryData';
@@ -24,25 +25,26 @@ import { SleepTrend } from '../components/SleepTrend';
 import { PLATFORM_LABEL, fmtMin, hrvDeltaLabel, rhrDeltaLabel } from '../components/recoveryFormat';
 
 const tr = texts.screens.recovery;
+const READINESS_SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export function RecoveryScreen() {
   const recovery = useRecoveryData();
   const recommendations = useRecommendations(recovery);
-  const [manualInput, setManualInput] = useState('');
+  const [selectedScore, setSelectedScore] = useState<number | null>(null);
   const [manualSaved, setManualSaved] = useState(false);
 
   const { lastNight, hrvToday, hrvBaseline, rhrToday, rhrBaseline } = recovery;
+  const noWatchYet = !recovery.bridgeAvailable && recovery.scoreSource === 'none';
 
   const saveManual = async () => {
-    const n = parseFloat(manualInput);
-    if (Number.isNaN(n) || n < 1 || n > 10) return;
-    const ok = await recovery.saveManualReadiness(n);
+    if (selectedScore == null) return;
+    const ok = await recovery.saveManualReadiness(selectedScore);
     setManualSaved(ok);
-    if (ok) setManualInput('');
+    if (ok) setSelectedScore(null);
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -52,87 +54,113 @@ export function RecoveryScreen() {
             tintColor={colors.primary}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
         <Text style={styles.eyebrow}>{tr.eyebrow}</Text>
         <Text style={styles.title}>{tr.title}</Text>
 
         {recovery.loading ? (
-          <EmptyState variant="loading" message={tr.loading} />
-        ) : !recovery.bridgeAvailable && recovery.scoreSource === 'none' ? (
-          <EmptyState
-            variant="empty"
-            message={tr.emptyNoWatch}
-          />
+          <Skeleton.Screen />
         ) : recovery.error ? (
           <EmptyState variant="error" message={recovery.error} onRetry={() => recovery.syncNow()} />
         ) : (
           <>
-            {/* Readiness hero */}
-            <ReadinessHero recovery={recovery} />
-
-            {/* Permission banner */}
-            {recovery.needsPermission ? (
-              <Card style={styles.connectBanner}>
-                <Text style={styles.connectTitle}>{tr.permissionTitle}</Text>
-                <Text style={styles.connectBody}>
-                  {tr.permissionBody.replace('{platform}', PLATFORM_LABEL[recovery.platform ?? ''] ?? tr.defaultPlatform)}
-                </Text>
-                <PrimaryButton label={tr.grantPermission} onPress={() => recovery.grantPermissions()} disabled={recovery.syncing} />
+            {noWatchYet ? (
+              <Card style={styles.noWatchBanner}>
+                <Text style={styles.connectBody}>{tr.emptyNoWatch}</Text>
               </Card>
-            ) : null}
-
-            {/* Today's stats */}
-            <View style={styles.statsRow}>
-              <RecoveryStatCard
-                value={lastNight ? `${(lastNight.totalMinutes / 60).toFixed(1)}h` : '—'}
-                label={tr.sleepLabel}
-                detail={
-                  lastNight?.deepMinutes || lastNight?.remMinutes
-                    ? `${tr.deepLabel} ${fmtMin(lastNight.deepMinutes)} · ${tr.remLabel} ${fmtMin(lastNight.remMinutes)}`
-                    : undefined
-                }
-              />
-              <RecoveryStatCard
-                value={hrvToday != null ? String(Math.round(hrvToday)) : '—'}
-                label={tr.hrvLabel}
-                detail={hrvDeltaLabel(hrvToday, hrvBaseline)}
-              />
-              <RecoveryStatCard
-                value={rhrToday != null ? String(rhrToday) : '—'}
-                label={tr.rhrLabel}
-                detail={rhrDeltaLabel(rhrToday, rhrBaseline)}
-              />
-            </View>
-
-            {/* Sleep trend */}
-            {recovery.sleepTrend.length > 0 ? (
+            ) : (
               <>
-                <Text style={styles.sectionEyebrow}>{tr.sleepTrendTitle}</Text>
-                <SleepTrend nights={recovery.sleepTrend} />
-              </>
-            ) : null}
+                {/* Readiness hero */}
+                <ReadinessHero recovery={recovery} />
 
-            {/* Manual check-in lives beside the automatic data, never replaces it */}
+                {/* Permission banner — secondary outline CTA to keep 1 primary CTA per screen */}
+                {recovery.needsPermission ? (
+                  <Card style={styles.connectBanner}>
+                    <Text style={styles.connectTitle}>{tr.permissionTitle}</Text>
+                    <Text style={styles.connectBody}>
+                      {tr.permissionBody.replace('{platform}', PLATFORM_LABEL[recovery.platform ?? ''] ?? tr.defaultPlatform)}
+                    </Text>
+                    <PrimaryButton
+                      variant="outline"
+                      label={tr.grantPermission}
+                      onPress={() => recovery.grantPermissions()}
+                      disabled={recovery.syncing}
+                    />
+                  </Card>
+                ) : null}
+
+                {/* Today's stats */}
+                <View style={styles.statsRow}>
+                  <RecoveryStatCard
+                    value={lastNight ? `${(lastNight.totalMinutes / 60).toFixed(1)}h` : '—'}
+                    label={tr.sleepLabel}
+                    detail={
+                      lastNight?.deepMinutes || lastNight?.remMinutes
+                        ? `${tr.deepLabel} ${fmtMin(lastNight.deepMinutes)} · ${tr.remLabel} ${fmtMin(lastNight.remMinutes)}`
+                        : undefined
+                    }
+                  />
+                  <RecoveryStatCard
+                    value={hrvToday != null ? String(Math.round(hrvToday)) : '—'}
+                    label={tr.hrvLabel}
+                    detail={hrvDeltaLabel(hrvToday, hrvBaseline)}
+                  />
+                  <RecoveryStatCard
+                    value={rhrToday != null ? String(rhrToday) : '—'}
+                    label={tr.rhrLabel}
+                    detail={rhrDeltaLabel(rhrToday, rhrBaseline)}
+                  />
+                </View>
+
+                {/* Sleep trend */}
+                {recovery.sleepTrend.length > 0 ? (
+                  <>
+                    <Text style={styles.sectionEyebrow}>{tr.sleepTrendTitle}</Text>
+                    <SleepTrend nights={recovery.sleepTrend} />
+                  </>
+                ) : null}
+              </>
+            )}
+
+            {/* Manual check-in — always accessible, including athletes without a wearable */}
             {!manualSaved ? (
               <Card style={styles.manualCard}>
                 <Text style={styles.manualTitle}>{tr.manualTitle}</Text>
                 <Text style={styles.manualHint}>{tr.manualHint}</Text>
-                <View style={styles.manualRow}>
-                  <View style={{ flex: 1 }}>
-                    <Input
-                      value={manualInput}
-                      onChangeText={setManualInput}
-                      placeholder="1-10"
-                      keyboardType="numeric"
-                      inputMode="numeric"
-                    />
-                  </View>
-                  <PrimaryButton label={tr.manualSave} onPress={() => saveManual()} disabled={!manualInput} />
+                <View style={styles.scoreGrid}>
+                  {READINESS_SCALE.map((score) => {
+                    const active = selectedScore === score;
+                    return (
+                      <AnimatedPressable
+                        key={score}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Nivel de recuperación ${score} de 10`}
+                        haptic="selection"
+                        onPress={() => setSelectedScore(score)}
+                        style={({ pressed }) => [
+                          styles.scorePill,
+                          !active && pressed && styles.scorePillPressed,
+                          active && styles.scorePillActive,
+                        ]}
+                      >
+                        <Text style={[styles.scoreText, active && styles.scoreTextActive]}>
+                          {score}
+                        </Text>
+                      </AnimatedPressable>
+                    );
+                  })}
                 </View>
+                <PrimaryButton
+                  label={tr.manualSave}
+                  onPress={() => void saveManual()}
+                  disabled={selectedScore == null}
+                />
               </Card>
             ) : (
               <Card style={styles.manualCard}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <View style={styles.savedRow}>
                   <CheckIcon size={16} color={colors.success} />
                   <Text style={styles.manualTitle}>{tr.manualSaved}</Text>
                 </View>
@@ -160,27 +188,56 @@ export function RecoveryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.base },
-  content: { padding: layout.pagePadding, paddingBottom: 100 },
+  content: { padding: layout.pagePadding, paddingBottom: spacing.xl },
   eyebrow: {
-    fontSize: 10, fontWeight: '700', letterSpacing: 3,
-    color: colors.primary, marginBottom: spacing.xs,
+    ...typography.overline,
+    color: colors.primary,
+    marginBottom: spacing.xs,
   },
-  title: { fontSize: 28, fontWeight: '700', lineHeight: 34, marginBottom: spacing.lg, color: colors.text },
+  title: { ...typography.h1, marginBottom: spacing.lg, color: colors.text },
 
-  connectBanner: { gap: spacing.sm, padding: spacing.md },
+  noWatchBanner: { padding: spacing.md, marginBottom: spacing.md },
+  connectBanner: { gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md },
   connectTitle: { ...typography.bodyStrong, color: colors.text },
-  connectBody: { ...typography.caption, color: colors.textSecondary },
+  connectBody: { ...typography.caption, color: colors.textSecondary, lineHeight: 18 },
 
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
   sectionEyebrow: {
-    fontSize: 11, fontWeight: '600', letterSpacing: 1.2,
-    color: colors.textSecondary, marginBottom: spacing.md,
+    ...typography.overline,
+    color: colors.textSecondary,
+    marginBottom: spacing.md,
   },
 
-  manualCard: { gap: spacing.xs, padding: spacing.md, marginBottom: spacing.md },
+  manualCard: { gap: spacing.md, padding: spacing.md, marginBottom: spacing.md },
   manualTitle: { ...typography.bodyStrong, color: colors.text },
   manualHint: { ...typography.caption, color: colors.textSecondary },
-  manualRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', marginTop: spacing.xs },
+  scoreGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  scorePill: {
+    width: '18.4%',
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scorePillPressed: { backgroundColor: colors.border },
+  scorePillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  scoreText: {
+    ...typography.bodyStrong,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  scoreTextActive: { color: colors.base },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 
   recCard: {
     flexDirection: 'row', alignItems: 'flex-start',

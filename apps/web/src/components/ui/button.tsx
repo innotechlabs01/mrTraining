@@ -12,14 +12,14 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
-    'bg-brand-primary text-white hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+    'bg-brand-primary text-text-inverse font-semibold hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
   secondary:
     'bg-surface border border-[var(--border)] text-[var(--text)] hover:bg-surface-raised',
   ghost:
     'bg-transparent text-[var(--text-secondary)] hover:bg-surface hover:text-[var(--text)]',
   destructive:
     'bg-semantic-error-soft text-semantic-error border border-semantic-error/30 hover:bg-semantic-error hover:text-white',
-  icon: 'bg-transparent text-[var(--text-secondary)] hover:bg-surface aspect-square p-0',
+  icon: 'bg-transparent text-[var(--text-secondary)] hover:bg-surface min-h-[40px] min-w-[40px] aspect-square p-0',
 };
 
 const sizeClasses: Record<NonNullable<ButtonProps['size']>, string> = {

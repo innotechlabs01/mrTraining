@@ -108,7 +108,7 @@ export function ChallengeExecutionScreen({ route, navigation }: { route: Challen
         const msg = unlocked.incentive_text
           ? `Desbloqueaste "${unlocked.title}". Incentivo del coach: ${unlocked.incentive_text}`
           : `Desbloqueaste la insignia "${unlocked.title}".`;
-        Alert.alert('🏅 ¡Insignia desbloqueada!', msg, [
+        Alert.alert('Insignia desbloqueada', msg, [
           {
             text: 'Continuar',
             onPress: () => navigation.navigate('ChallengeComplete', { challengeId, attemptId }),

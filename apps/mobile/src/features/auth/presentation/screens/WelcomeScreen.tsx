@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, typography, radius, fontFamilies } from '../../../../shared/theme/tokens';
+import { colors, spacing, typography, radius, fontFamilies, withAlpha } from '../../../../shared/theme/tokens';
 import { welcomeImage } from '../../../../shared/theme/onboardingImages';
 import { ChevronRightIcon } from '../../../../shared/components/icons';
+import { AnimatedPressable } from '../../../../shared/components/ui/AnimatedPressable';
 import { texts } from '../../../../shared/i18n/texts';
 
 const t = texts.screens.welcome;
@@ -16,8 +17,8 @@ type Props = {
 
 export function WelcomeScreen({ onNewUser, onExistingUser }: Props) {
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Fitness hero background */}
+    <View style={styles.container}>
+      {/* True full-bleed fitness hero background behind status bar & home indicator */}
       <Image
         source={{ uri: welcomeImage }}
         style={[StyleSheet.absoluteFill, styles.heroImage]}
@@ -26,10 +27,10 @@ export function WelcomeScreen({ onNewUser, onExistingUser }: Props) {
         cachePolicy="disk"
         transition={200}
       />
-      {/* Dark overlay for contrast */}
+      {/* Dark scrim for contrast */}
       <View style={styles.overlay} pointerEvents="none" />
 
-      <View style={styles.content}>
+      <SafeAreaView style={styles.content} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <View style={styles.iconCircle}>
             <Text style={styles.iconText}>MR</Text>
@@ -41,7 +42,8 @@ export function WelcomeScreen({ onNewUser, onExistingUser }: Props) {
         </View>
 
         <View style={styles.cards}>
-          <Pressable
+          <AnimatedPressable
+            haptic="light"
             style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
             onPress={onNewUser}
             accessibilityRole="button"
@@ -55,9 +57,10 @@ export function WelcomeScreen({ onNewUser, onExistingUser }: Props) {
               <Text style={styles.cardDesc}>{t.newUserDesc}</Text>
             </View>
             <ChevronRightIcon size={20} color={colors.primary} />
-          </Pressable>
+          </AnimatedPressable>
 
-          <Pressable
+          <AnimatedPressable
+            haptic="light"
             style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
             onPress={onExistingUser}
             accessibilityRole="button"
@@ -71,7 +74,7 @@ export function WelcomeScreen({ onNewUser, onExistingUser }: Props) {
               <Text style={styles.cardDesc}>{t.existingUserDesc}</Text>
             </View>
             <ChevronRightIcon size={20} color={colors.primary} />
-          </Pressable>
+          </AnimatedPressable>
         </View>
 
         <Text style={styles.hint}>
@@ -81,8 +84,8 @@ export function WelcomeScreen({ onNewUser, onExistingUser }: Props) {
         <Text style={styles.footer}>
           {t.footer}
         </Text>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -91,13 +94,13 @@ const styles = StyleSheet.create({
   heroImage: { backgroundColor: colors.surfaceRaised },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(11,15,14,0.55)',
+    backgroundColor: withAlpha(colors.base, 0.58),
   },
   content: { flex: 1, justifyContent: 'space-between', padding: spacing.xl },
   header: { alignItems: 'center', marginTop: spacing.xl },
   iconCircle: {
     width: 72, height: 72, borderRadius: radius.full,
-    backgroundColor: `${colors.primary}15`, borderWidth: 2, borderColor: `${colors.primary}40`,
+    backgroundColor: withAlpha(colors.primary, 0.1), borderWidth: 2, borderColor: withAlpha(colors.primary, 0.25),
     justifyContent: 'center', alignItems: 'center', marginBottom: spacing.lg,
   },
   iconText: { fontFamily: fontFamilies.displayBlack, fontSize: 22, color: colors.primary, letterSpacing: 1 },
@@ -106,13 +109,13 @@ const styles = StyleSheet.create({
   cards: { gap: spacing.sm, marginTop: spacing.lg },
   card: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: `${colors.surface}E6`, borderRadius: radius.lg, padding: spacing.lg,
+    backgroundColor: withAlpha(colors.surface, 0.9), borderRadius: radius.lg, padding: spacing.lg,
     borderWidth: 1, borderColor: colors.border, gap: spacing.md,
   },
-  cardPressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  cardPressed: { opacity: 0.85 },
   cardIcon: {
     width: 48, height: 48, borderRadius: radius.full,
-    backgroundColor: `${colors.primary}18`, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: withAlpha(colors.primary, 0.12), justifyContent: 'center', alignItems: 'center',
   },
   cardMonogram: { fontFamily: fontFamilies.displayBold, fontSize: 16, color: colors.primary },
   cardContent: { flex: 1 },
