@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- [in] Fix `pnpm-lock.yaml` out-of-date on `dev`: `@libsql/client@^0.17.4` removed from `apps/web/package.json`, relocked vía `pnpm install`; `frozen-lockfile` verificado. — @frg (PR pending)
 - [be] T-ARCH-2: unit tests de servicio para 5 paquetes Go API sin cobertura (`internal/application/{alert,checkin,dashboard,routine,store}/service_test.go`) — @dev-backend (PR pending)
 - [qa] T-ARCH-6: seed QA idempotente PostgreSQL (`scripts/seed-qa.sql` + `scripts/seed-qa.sh` con guarda anti-producción) para pruebas E2E reproducibles — @qa (PR pending)
 - [fe] T-ARCH-1/T-ARCH-3: contratos Zod Go↔Web (`apps/web/src/features/shared/api/contracts.ts`) + contract tests (`contracts.test.ts`, política `shouldFallbackToNextApi`) y retiro de `@libsql/client` sin uso en `apps/web/package.json` — @dev-front (PR pending)
