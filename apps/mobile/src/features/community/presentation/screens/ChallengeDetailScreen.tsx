@@ -11,6 +11,7 @@ import { StatGrid } from '../../../../shared/components/ui/StatGrid';
 import { PrimaryButton } from '../../../../shared/components/ui/PrimaryButton';
 import { EmptyState } from '../../../../shared/components/ui/EmptyState';
 import { ConsentDialog } from '../../../../shared/components/ui/ConsentDialog';
+import { FireIcon, StarIcon, TrophyIcon } from '../../../../shared/components/icons';
 import type { RootStackParamList } from '../../../../navigation/Navigation';
 import { ChallengeAttemptsList } from '../components/ChallengeAttemptsList';
 import { ChallengeCountdownCard } from '../components/ChallengeCountdownCard';
@@ -151,14 +152,24 @@ export function ChallengeDetailScreen() {
           {/* Prueba de Fuego / Reward Banner */}
           {(challenge?.is_prueba_de_fuego || challenge?.badge_title || challenge?.incentive_text) ? (
             <View style={styles.rewardCard}>
-              <Text style={styles.rewardBadge}>
-                {challenge?.is_prueba_de_fuego ? '🔥 PRUEBA DE FUEGO' : '🏅 INSIGNIA DEL DESAFÍO'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                {challenge?.is_prueba_de_fuego ? (
+                  <FireIcon size={14} color={colors.primary} />
+                ) : (
+                  <TrophyIcon size={14} color={colors.primary} />
+                )}
+                <Text style={styles.rewardBadge}>
+                  {challenge?.is_prueba_de_fuego ? 'PRUEBA DE FUEGO' : 'INSIGNIA DEL DESAFÍO'}
+                </Text>
+              </View>
               <Text style={styles.rewardTitle}>
                 Al completar desbloqueas: {challenge?.badge_title || 'Prueba de Fuego'}
               </Text>
               {challenge?.incentive_text ? (
-                <Text style={styles.rewardIncentive}>🎁 Incentivo: {challenge.incentive_text}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <StarIcon size={14} color={colors.warning} />
+                  <Text style={styles.rewardIncentive}>Incentivo: {challenge.incentive_text}</Text>
+                </View>
               ) : null}
             </View>
           ) : null}

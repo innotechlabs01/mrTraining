@@ -148,7 +148,7 @@ export default function AdminBillingPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#26262B] pb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E07A3D]/15 text-[#E07A3D]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#15AAF2]/15 text-[#15AAF2]">
               <Receipt size={20} />
             </div>
             <h1 className="text-2xl font-black tracking-tight text-white">
@@ -230,14 +230,14 @@ export default function AdminBillingPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar entidad, acción o actor..."
-              className="w-full rounded-xl border border-[#26262B] bg-[#1B1B22] pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#E07A3D] focus:outline-none"
+              className="w-full rounded-xl border border-[#26262B] bg-[#1B1B22] pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#15AAF2] focus:outline-none"
             />
           </div>
 
           <select
             value={entityFilter}
             onChange={(e) => setEntityFilter(e.target.value)}
-            className="rounded-xl border border-[#26262B] bg-[#1B1B22] px-3 py-2 text-xs text-[#D1D1D6] focus:border-[#E07A3D] focus:outline-none"
+            className="rounded-xl border border-[#26262B] bg-[#1B1B22] px-3 py-2 text-xs text-[#D1D1D6] focus:border-[#15AAF2] focus:outline-none"
           >
             <option value="all">Todas las entidades</option>
             {entityTypes.map((entity) => (
@@ -296,7 +296,7 @@ export default function AdminBillingPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedEvent(ev)}
-                        className="rounded-lg p-1.5 text-[#8E8E93] hover:bg-[#202026] hover:text-[#E07A3D] transition-colors"
+                        className="rounded-lg p-1.5 text-[#8E8E93] hover:bg-[#202026] hover:text-[#15AAF2] transition-colors"
                         title="Ver Detalle"
                       >
                         <Eye size={16} />

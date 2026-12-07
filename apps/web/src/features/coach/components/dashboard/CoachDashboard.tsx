@@ -109,7 +109,7 @@ function DashboardCard({
       transition={{ duration: 0.45, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ y: -3 }}
       className={cn(
-        'relative overflow-hidden rounded-lg border border-white/5 bg-surface-1 p-5 transition-colors hover:border-white/10',
+        'relative overflow-hidden rounded-xl border border-border bg-surface-1 p-5 transition-colors hover:border-surface-6',
         className,
       )}
     >
@@ -144,8 +144,8 @@ function MetricCard({
     <DashboardCard index={index}>
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1.5 min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-white/40">{title}</p>
-          <p className="text-2xl font-bold font-display text-white tabular-nums">{display(animated)}</p>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">{title}</p>
+          <p className="text-2xl font-bold font-display text-text-primary tabular-nums">{display(animated)}</p>
           {trend !== undefined || trendLabel ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {trendUp !== undefined && (
@@ -159,12 +159,12 @@ function MetricCard({
                   {trend !== undefined ? `${trendUp ? '+' : ''}${trend}%` : null}
                 </span>
               )}
-              {trendLabel && <span className="text-[11px] text-white/30">{trendLabel}</span>}
+              {trendLabel && <span className="text-[11px] text-text-secondary">{trendLabel}</span>}
             </div>
           ) : null}
         </div>
         <div className={cn('shrink-0 rounded-xl p-2.5', accent)}>
-          <Icon size={18} className="text-white" />
+          <Icon size={18} />
         </div>
       </div>
     </DashboardCard>
@@ -289,8 +289,18 @@ export default function CoachDashboard() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-32">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+      <div className="space-y-5 p-6 max-w-7xl mx-auto animate-pulse" role="status" aria-label="Cargando panel">
+        <div className="h-32 rounded-3xl border border-border bg-surface-1" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-24 rounded-xl border border-border bg-surface-1" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-28 rounded-xl border border-border bg-surface-1" />
+          ))}
+        </div>
       </div>
     )
   }
@@ -329,17 +339,17 @@ export default function CoachDashboard() {
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-surface-2 to-surface-1 p-6 sm:p-7"
+        className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface-2 to-surface-1 p-6 sm:p-7"
       >
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-brand-primary/20 blur-3xl"
+          className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-brand-primary/15 blur-3xl"
           animate={{ scale: [1, 1.15, 1], opacity: [0.5, 0.8, 0.5] }}
           transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
         />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white/5 ring-1 ring-white/10">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface-3 ring-1 ring-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/icon/icon_mr_rp.png"
@@ -348,10 +358,10 @@ export default function CoachDashboard() {
               />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-widest text-brand-primary/80">
+              <p className="text-xs font-medium uppercase tracking-widest text-brand-primary">
                 <LiveClock /> · {dateLabel}
               </p>
-              <h1 className="mt-1.5 text-2xl font-bold font-display text-white sm:text-3xl">
+              <h1 className="mt-1.5 text-2xl font-bold font-display text-text-primary sm:text-3xl">
                 {greeting(now)}, Coach
               </h1>
               <div className="mt-2 h-6 overflow-hidden">
@@ -360,26 +370,26 @@ export default function CoachDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
-              <div className="rounded-xl bg-orange-500/15 p-2 text-orange-400">
+            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-4 py-3">
+              <div className="rounded-xl bg-brand-primary/15 p-2 text-brand-primary">
                 <Flame size={20} />
               </div>
               <div>
-                <p className="text-xl font-bold font-display leading-none text-white tabular-nums">
+                <p className="text-xl font-bold font-display leading-none text-text-primary tabular-nums">
                   {(extra?.streakDays as number) || 0}
                 </p>
-                <p className="text-[11px] text-white/40">días seguidos</p>
+                <p className="text-[11px] text-text-secondary">días seguidos</p>
               </div>
             </div>
-            <div className="hidden items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3 sm:flex">
-              <div className="rounded-xl bg-yellow-500/15 p-2 text-yellow-400">
+            <div className="hidden items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-4 py-3 sm:flex">
+              <div className="rounded-xl bg-amber-500/15 p-2 text-amber-400">
                 <Trophy size={20} />
               </div>
               <div>
-                <p className="text-xl font-bold font-display leading-none text-white tabular-nums">
+                <p className="text-xl font-bold font-display leading-none text-text-primary tabular-nums">
                   {(extra?.bestStreak as number) || 0}
                 </p>
-                <p className="text-[11px] text-white/40">mejor racha</p>
+                <p className="text-[11px] text-text-secondary">mejor racha</p>
               </div>
             </div>
           </div>
@@ -389,33 +399,30 @@ export default function CoachDashboard() {
       {/* Quick Actions */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: 'Today', href: '/coach/today', icon: Clock, color: 'text-brand-primary bg-brand-primary/10' },
-          { label: `Reuniones (${todayMeetings.length} hoy)`, href: '/coach/agendamiento', icon: Calendar, color: 'text-purple-400 bg-purple-500/10' },
-          { label: 'Athletes', href: '/coach/users', icon: Users, color: 'text-blue-400 bg-blue-500/10' },
-          { label: 'Workouts', href: '/coach/workouts', icon: Dumbbell, color: 'text-emerald-400 bg-emerald-500/10' },
-        ].map((a, i) => (
-          <motion.a
+          { label: 'Hoy', href: '/coach/today', icon: Clock, color: 'text-brand-primary bg-brand-primary/10' },
+          { label: `Reuniones (${todayMeetings.length} hoy)`, href: '/coach/agendamiento', icon: Calendar, color: 'text-data-violet bg-data-violet/15' },
+          { label: 'Atletas', href: '/coach/users', icon: Users, color: 'text-data-teal bg-data-teal/15' },
+          { label: 'Entrenamientos', href: '/coach/workouts', icon: Dumbbell, color: 'text-emerald-400 bg-emerald-500/10' },
+        ].map((a) => (
+          <Link
             key={a.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 + i * 0.05 }}
             href={a.href}
-            className="flex flex-col items-center gap-2 rounded-xl border border-white/5 bg-surface-1 p-4 text-center transition-colors hover:border-white/10 hover:bg-surface-2"
+            className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface-1 p-4 text-center transition-colors hover:border-brand-primary/40 hover:bg-surface-2"
           >
             <div className={cn('flex h-10 w-10 items-center justify-center rounded-lg', a.color)}>
               <a.icon size={18} />
             </div>
-            <span className="text-xs font-medium text-white/70">{a.label}</span>
-          </motion.a>
+            <span className="text-xs font-medium text-text-primary">{a.label}</span>
+          </Link>
         ))}
       </div>
 
       {/* Athlete Readiness */}
-      <div className="rounded-lg border border-white/5 bg-surface-1 p-4">
+      <div className="rounded-xl border border-border bg-surface-1 p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-white/80">Athlete Readiness</h3>
-          <Link href="/coach/users" className="text-xs text-brand-primary hover:text-brand-primary-hover">
-            View all
+          <h3 className="text-sm font-semibold text-text-primary">Estado de atletas</h3>
+          <Link href="/coach/users" className="text-xs font-medium text-brand-primary hover:text-brand-primary-hover">
+            Ver todos
           </Link>
         </div>
         <div className="flex gap-3 overflow-x-auto pb-1">
@@ -423,25 +430,25 @@ export default function CoachDashboard() {
             <Link
               key={a.id}
               href={`/coach/users/${a.id}`}
-              className="shrink-0 flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3 hover:bg-white/[0.04] transition-colors"
+              className="shrink-0 flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-3 hover:border-brand-primary/40 transition-colors"
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-primary/30 to-brand-primary/10 text-xs font-bold text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-xs font-bold text-brand-primary">
                 {a.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-white/90">{a.name}</p>
-                <p className="truncate text-[11px] text-red-300/80">{a.flag?.message}</p>
+                <p className="truncate text-sm font-medium text-text-primary">{a.name}</p>
+                <p className="truncate text-[11px] text-error">{a.flag?.message}</p>
               </div>
               <span className={cn(
                 'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                a.flag?.severity === 'high' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300',
+                a.flag?.severity === 'high' ? 'bg-red-500/20 text-red-400' : 'bg-amber-500/20 text-amber-400',
               )}>
-                {a.flag?.severity === 'high' ? 'High' : 'Med'}
+                {a.flag?.severity === 'high' ? 'Alta' : 'Media'}
               </span>
             </Link>
           ))}
           {athletes.filter((a) => a.flag).length === 0 && (
-            <p className="text-xs text-white/30">No flags at this time.</p>
+            <p className="text-xs text-text-secondary">Sin alertas en este momento.</p>
           )}
         </div>
       </div>

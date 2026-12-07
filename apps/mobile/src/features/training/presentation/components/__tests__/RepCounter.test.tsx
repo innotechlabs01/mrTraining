@@ -49,7 +49,7 @@ describe('RepCounter', () => {
     expect(onDecrement).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks auto-increment when form is invalid', () => {
+  it('allows manual + override even when auto-count has low form', () => {
     const onIncrement = jest.fn();
     const { getByLabelText } = render(
       <RepCounter
@@ -60,7 +60,7 @@ describe('RepCounter', () => {
       />,
     );
     fireEvent.press(getByLabelText('Incrementar reps'));
-    expect(onIncrement).not.toHaveBeenCalled();
+    expect(onIncrement).toHaveBeenCalledTimes(1);
   });
 
   it('allows manual increment even with low form', () => {

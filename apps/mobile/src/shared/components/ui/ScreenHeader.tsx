@@ -22,7 +22,15 @@ type Props = {
 };
 
 /** Pushed-screen layout — isolated so useNavigation only runs for the sub variant. */
-function SubScreenHeaderView({ title }: { title: string }) {
+function SubScreenHeaderView({
+  title,
+  onBack,
+  action,
+}: {
+  title: string;
+  onBack?: (() => void) | undefined;
+  action?: React.ReactNode;
+}) {
   const navigation = useNavigation<Nav>();
   return (
     <SafeAreaView edges={['top']} style={styles.subSafe}>
@@ -30,16 +38,16 @@ function SubScreenHeaderView({ title }: { title: string }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Volver"
-          onPress={() => navigation.goBack()}
-          hitSlop={12}
-          style={styles.subBackButton}
+          onPress={onBack ?? (() => navigation.goBack())}
+          hitSlop={8}
+          style={({ pressed }) => [styles.subBackButton, pressed && styles.pressed]}
         >
-          <ArrowLeftIcon size={24} color={colors.primary} />
+          <ArrowLeftIcon size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.subHeaderTitle} numberOfLines={1}>
           {title}
         </Text>
-        <View style={styles.subHeaderSpacer} />
+        {action ?? <View style={styles.subHeaderSpacer} />}
       </View>
     </SafeAreaView>
   );
@@ -47,7 +55,7 @@ function SubScreenHeaderView({ title }: { title: string }) {
 
 export function ScreenHeader({ title, subtitle, onBack, action, loading = false, metric, variant = 'root' }: Props) {
   if (variant === 'sub') {
-    return <SubScreenHeaderView title={title} />;
+    return <SubScreenHeaderView title={title} onBack={onBack} action={action} />;
   }
 
   return (
@@ -103,12 +111,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  subBackButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  subBackButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   subHeaderTitle: {
     flex: 1,
     textAlign: 'center',
     ...typography.h3,
-    color: colors.primary,
+    color: colors.text,
   },
-  subHeaderSpacer: { width: 32 },
+  subHeaderSpacer: { width: 44 },
 });

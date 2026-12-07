@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, radius, skeleton as skeletonTokens, spacing } from '../../theme/tokens';
+
+const ShimmerContext = createContext(false);
 
 type BlockProps = {
   width?: number | `${number}%`;
@@ -25,29 +27,43 @@ function useReduceMotion(): boolean {
   return reduced;
 }
 
-/** Base rounded skeleton block with a pulsing shimmer. Static when reduced-motion. */
-export function SkeletonBlock({ width = '100%', height = 16, radius: r = skeletonTokens.radius, style }: BlockProps) {
-  return <View style={[{ width, height, borderRadius: r, backgroundColor: colors.skeletonBase }, style]} />;
-}
-
 function ShimmerGroup({ children }: { children: React.ReactNode }) {
+  const alreadyInside = useContext(ShimmerContext);
   const reduced = useReduceMotion();
-  const opacity = useMemo(() => new Animated.Value(0.4), []);
+  const opacity = useMemo(() => new Animated.Value(0.45), []);
+
   useEffect(() => {
-    if (reduced) {
+    if (alreadyInside || reduced) {
       opacity.setValue(1);
       return;
     }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: skeletonTokens.duration / 2, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.4, duration: skeletonTokens.duration / 2, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.45, duration: skeletonTokens.duration / 2, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity, reduced]);
-  return <Animated.View style={{ opacity, gap: spacing.sm }}>{children}</Animated.View>;
+  }, [alreadyInside, opacity, reduced]);
+
+  if (alreadyInside) {
+    return <View style={styles.group}>{children}</View>;
+  }
+
+  return (
+    <ShimmerContext.Provider value>
+      <Animated.View style={[styles.group, { opacity }]}>{children}</Animated.View>
+    </ShimmerContext.Provider>
+  );
+}
+
+/** Base rounded skeleton block. Shimmers automatically if used standalone. */
+export function SkeletonBlock({ width = '100%', height = 16, radius: r = skeletonTokens.radius, style }: BlockProps) {
+  const insideGroup = useContext(ShimmerContext);
+  const block = <View style={[{ width, height, borderRadius: r, backgroundColor: colors.skeletonBase }, style]} />;
+  if (insideGroup) return block;
+  return <ShimmerGroup>{block}</ShimmerGroup>;
 }
 
 export const Skeleton = {
@@ -114,6 +130,7 @@ export const Skeleton = {
 };
 
 const styles = StyleSheet.create({
+  group: { gap: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

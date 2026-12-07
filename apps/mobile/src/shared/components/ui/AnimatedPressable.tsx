@@ -20,12 +20,26 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+
+export type HapticKind = 'light' | 'selection' | 'success';
+
+function triggerHaptic(kind: HapticKind | undefined) {
+  if (!kind) return;
+  if (kind === 'selection') {
+    Haptics.selectionAsync().catch(() => {});
+  } else if (kind === 'success') {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  } else {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }
+}
 
 const AnimatedPressableBase = Animated.createAnimatedComponent(Pressable);
 
@@ -39,12 +53,15 @@ type Props = Omit<PressableProps, 'style'> & {
   style?: PressableStyle;
   /** Scale applied while pressed. Defaults to PRESS_SCALE (0.97). */
   pressedScale?: number;
+  /** Optional tactile haptic fired on press-in (fitness-pro micro-feedback). */
+  haptic?: HapticKind;
   children?: React.ReactNode;
 };
 
 export const AnimatedPressable = memo(function AnimatedPressable({
   style,
   pressedScale = PRESS_SCALE,
+  haptic,
   onPressIn,
   onPressOut,
   children,
@@ -62,9 +79,10 @@ export const AnimatedPressable = memo(function AnimatedPressable({
     (event) => {
       scale.value = withSpring(pressedScale, { reduceMotion: ReduceMotion.System });
       if (usesPressedState) setPressed(true);
+      if (!rest.disabled) triggerHaptic(haptic);
       onPressIn?.(event);
     },
-    [scale, pressedScale, usesPressedState, onPressIn],
+    [scale, pressedScale, usesPressedState, rest.disabled, haptic, onPressIn],
   );
 
   const handlePressOut = useCallback<NonNullable<PressableProps['onPressOut']>>(

@@ -6,7 +6,7 @@
  * Container owns the profile query, link navigation and sign out.
  */
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -14,7 +14,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AthleteTabParamList } from '../../../../navigation/AthleteTabs';
 import type { RootStackParamList } from '../../../../navigation/Navigation';
 import { useAuth, useUser } from '@infrastructure/auth/firebaseAuthHooks';
-import { colors, spacing, typography, radius } from '../../../../shared/theme/tokens';
+import { colors, layout, spacing, typography, radius, withAlpha } from '../../../../shared/theme/tokens';
+import { AnimatedPressable } from '../../../../shared/components/ui/AnimatedPressable';
+import { EmptyState } from '../../../../shared/components/ui/EmptyState';
+import { Skeleton } from '../../../../shared/components/ui/Skeleton';
 import {
   LockIcon,
   GearIcon,
@@ -43,7 +46,7 @@ export function ProfileScreen() {
   const navigation = useNavigation<ProfileNav>();
   const { signOut } = useAuth();
   const { user } = useUser();
-  const { data: profile } = useAthleteProfile();
+  const { data: profile, isLoading, isError, refetch, isRefetching } = useAthleteProfile();
   const [membershipDays, setMembershipDays] = useState<number | null>(null);
 
   useEffect(() => {
@@ -73,7 +76,11 @@ export function ProfileScreen() {
     profile?.name ??
     '—';
   const displayEmail = email || profile?.email || '—';
-  const planName = profile?.plan?.name ?? null;
+  const planLabel = profile?.plan?.name
+    ? membershipDays != null
+      ? `${profile.plan.name} · ${membershipDays}d`
+      : profile.plan.name
+    : null;
   const schedule = profile ? profileScheduleRaw(profile) : { days: '', time: '' };
 
   const handleSignOut = () => {
@@ -106,63 +113,82 @@ export function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        bounces={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+          />
+        }
       >
         <ProfileHeader
           initials={initials}
           name={displayName}
           email={displayEmail}
-          plan={planName}
+          plan={planLabel}
         />
 
-        <View style={styles.sectionWrap}>
-          <ProfileMenu
-            title={t.myDataTitle}
-            items={[
-              {
-                key: 'personal',
-                label: t.personalInfoLabel,
-                icon: <UserIcon size={18} color={colors.primarySoft} />,
-                onPress: openPersonalData,
-              },
-              {
-                key: 'modality',
-                label: t.modalityLabel,
-                icon: <BarbellIcon size={18} color={colors.primarySoft} />,
-                value: profile ? modalityLabel(profile.modality ?? profile.service_type ?? profile.serviceType) : '—',
-                onPress: openTrainingPreferences,
-              },
-              {
-                key: 'schedule',
-                label: t.scheduleLabel,
-                icon: <ClockIcon size={18} color={colors.primarySoft} />,
-                value: profile ? scheduleSummary(schedule.days, schedule.time) : '—',
-                onPress: openTrainingPreferences,
-              },
-              {
-                key: 'emergency',
-                label: t.emergencyLabel,
-                icon: <HeartPulseIcon size={18} color={colors.primarySoft} />,
-                value: profile?.emergency_contact ?? undefined,
-                onPress: openEmergencyContact,
-              },
-            ]}
-          />
-        </View>
+        {isLoading && !profile ? (
+          <View style={styles.sectionWrap}>
+            <Skeleton.List rows={4} height={56} />
+          </View>
+        ) : isError && !profile ? (
+          <View style={styles.sectionWrap}>
+            <EmptyState variant="error" onRetry={() => void refetch()} />
+          </View>
+        ) : (
+          <>
+            <View style={styles.sectionWrap}>
+              <ProfileMenu
+                title={t.myDataTitle}
+                items={[
+                  {
+                    key: 'personal',
+                    label: t.personalInfoLabel,
+                    icon: <UserIcon size={18} color={colors.primary} />,
+                    onPress: openPersonalData,
+                  },
+                  {
+                    key: 'modality',
+                    label: t.modalityLabel,
+                    icon: <BarbellIcon size={18} color={colors.primary} />,
+                    value: profile ? modalityLabel(profile.modality ?? profile.service_type ?? profile.serviceType) : '—',
+                    onPress: openTrainingPreferences,
+                  },
+                  {
+                    key: 'schedule',
+                    label: t.scheduleLabel,
+                    icon: <ClockIcon size={18} color={colors.primary} />,
+                    value: profile ? scheduleSummary(schedule.days, schedule.time) : '—',
+                    onPress: openTrainingPreferences,
+                  },
+                  {
+                    key: 'emergency',
+                    label: t.emergencyLabel,
+                    icon: <HeartPulseIcon size={18} color={colors.primary} />,
+                    value: profile?.emergency_contact ?? undefined,
+                    onPress: openEmergencyContact,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.sectionWrap}>
+              <ProfileMenu
+                title={t.myAccountTitle}
+                items={[
+                  { key: 'settings', label: t.settingsLabel, icon: <GearIcon size={18} color={colors.textSecondary} />, onPress: openSettings },
+                  { key: 'privacy', label: t.privacyLabel, icon: <LockIcon size={18} color={colors.textSecondary} />, onPress: handlePrivacyPolicy },
+                  { key: 'help', label: t.helpLabel, icon: <HelpIcon size={18} color={colors.textSecondary} />, onPress: openHelp },
+                ]}
+              />
+            </View>
+          </>
+        )}
 
         <View style={styles.sectionWrap}>
-          <ProfileMenu
-            title={t.myAccountTitle}
-            items={[
-              { key: 'settings', label: t.settingsLabel, icon: <GearIcon size={18} color={colors.primarySoft} />, onPress: openSettings },
-              { key: 'privacy', label: t.privacyLabel, icon: <LockIcon size={18} color={colors.primarySoft} />, onPress: handlePrivacyPolicy },
-              { key: 'help', label: t.helpLabel, icon: <HelpIcon size={18} color={colors.primarySoft} />, onPress: openHelp },
-            ]}
-          />
-        </View>
-
-        <View style={styles.sectionWrap}>
-          <Pressable
+          <AnimatedPressable
+            haptic="light"
             style={({ pressed }) => [styles.signOutButton, pressed && styles.pressed]}
             onPress={handleSignOut}
             accessibilityRole="button"
@@ -170,7 +196,7 @@ export function ProfileScreen() {
           >
             <LogoutIcon size={18} color={colors.error} />
             <Text style={styles.signOutText}>{t.signOutLabel}</Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -180,26 +206,18 @@ export function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.base },
   scrollContent: { paddingBottom: spacing.xl },
-  sectionWrap: { paddingHorizontal: spacing.md, marginTop: spacing.md },
-  groupTitle: {
-    ...typography.overline,
-    color: colors.textSecondary,
-    marginLeft: spacing.md,
-    marginBottom: spacing.xs,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
+  sectionWrap: { paddingHorizontal: layout.pagePadding, marginTop: spacing.md },
   pressed: { opacity: 0.8 },
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    minHeight: spacing.lg * 2,
+    minHeight: 48,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: `${colors.error}55`,
-    backgroundColor: `${colors.error}14`,
+    borderColor: withAlpha(colors.error, 0.35),
+    backgroundColor: withAlpha(colors.error, 0.08),
   },
   signOutText: { ...typography.bodyStrong, color: colors.error },
 });

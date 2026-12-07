@@ -31,9 +31,9 @@ function intensityColor(intensity?: string): string {
     case 'easy':
       return colors.success;
     case 'tempo':
-      return '#FBBF24';
+      return colors.warning;
     case 'threshold':
-      return '#F97316';
+      return colors.primary;
     case 'vo2max':
       return colors.error;
     default:

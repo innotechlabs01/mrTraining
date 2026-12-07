@@ -13,6 +13,7 @@ module.exports = {
   getIdToken: async () => 'test-token',
   updateProfile: async () => {},
   updatePassword: async () => {},
+  sendEmailVerification: async () => {},
   sendPasswordResetEmail: async () => {},
   confirmPasswordReset: async () => {},
   EmailAuthProvider: { credential: () => ({}) },

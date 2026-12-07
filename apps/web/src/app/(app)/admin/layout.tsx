@@ -6,7 +6,6 @@ import { useUser, useAuth } from '@clerk/nextjs';
 import Link from 'next/link';
 import {
   X,
-  Flame,
   LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -15,7 +14,7 @@ import { FitFlowHeader } from '@/components/admin/FitFlowHeader';
 import { CommandPalette } from '@/components/admin/CommandPalette';
 
 const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E07A3D] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F0F12]';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoaded } = useUser();
@@ -31,7 +30,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // Load sidebar preference from localStorage
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('fitflow_admin_sidebar_collapsed');
+      const saved =
+        localStorage.getItem('mr_admin_sidebar_collapsed') ??
+        localStorage.getItem('fitflow_admin_sidebar_collapsed');
       if (saved !== null) {
         setSidebarCollapsed(saved === 'true');
       }
@@ -44,7 +45,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('fitflow_admin_sidebar_collapsed', String(next));
+        localStorage.setItem('mr_admin_sidebar_collapsed', String(next));
       } catch {
         // ignore
       }
@@ -74,9 +75,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!isLoaded || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0F0F12]">
+      <div className="flex min-h-screen items-center justify-center bg-surface-0">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[#26262B] border-t-[#E07A3D]"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-brand-primary"
           role="status"
           aria-label="Cargando panel de administración"
         />
@@ -86,15 +87,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!isSuperAdmin) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0F0F12] p-6 text-center text-white">
-        <h1 className="text-2xl font-bold text-white">Acceso Denegado</h1>
-        <p className="max-w-sm text-sm text-[#8E8E93]">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-0 p-6 text-center text-text-primary">
+        <h1 className="text-2xl font-bold font-display text-text-primary">Acceso Denegado</h1>
+        <p className="max-w-sm text-sm text-text-secondary">
           Esta sección es exclusiva del Super Admin de la plataforma.
         </p>
         <a
           href="/"
           className={cn(
-            'mt-2 inline-flex items-center justify-center rounded-xl bg-[#E07A3D] px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-[#D0692D] transition-colors',
+            'mt-2 inline-flex items-center justify-center rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-bold text-text-inverse shadow hover:bg-brand-primary-hover transition-colors',
             FOCUS_RING
           )}
         >
@@ -105,11 +106,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   const displayName =
-    user.firstName || user.primaryEmailAddress?.emailAddress?.split('@')[0] || 'Emon';
+    user.firstName || user.primaryEmailAddress?.emailAddress?.split('@')[0] || 'Admin';
   const avatarUrl = user.imageUrl;
 
   return (
-    <div className="min-h-screen bg-[#0F0F12] text-white selection:bg-[#E07A3D]/30 selection:text-white">
+    <div className="min-h-screen bg-surface-0 text-text-primary selection:bg-brand-primary/30 selection:text-text-primary">
       {/* Desktop Sidebar */}
       <FitFlowSidebar
         collapsed={sidebarCollapsed}
@@ -126,21 +127,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           />
           <aside
             aria-label="Navegación del panel móvil"
-            className="fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-[#26262B] bg-[#0F0F12]"
+            className="fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-border bg-surface-0"
           >
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#26262B] px-5">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-5">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E07A3D] text-white">
-                  <Flame size={18} className="fill-white" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-primary/15 ring-1 ring-brand-primary/30">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/icon/icon_mr_rp.png" alt="MR Training" className="h-5 w-5 object-contain" />
                 </div>
-                <span className="text-lg font-black text-white">
-                  Fit<span className="text-[#E07A3D]">flow</span>
+                <span className="font-display text-base font-extrabold uppercase tracking-wide text-text-primary">
+                  MR <span className="text-brand-primary">Training</span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg p-1 text-[#8E8E93] hover:text-white"
+                className="rounded-lg p-1 text-text-secondary hover:text-text-primary"
               >
                 <X size={20} />
               </button>
@@ -162,19 +164,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     className={cn(
                       'flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors',
                       isActive
-                        ? 'bg-[#2A1D17] text-white font-bold'
-                        : 'text-[#8E8E93] hover:bg-[#1A1A1F] hover:text-white'
+                        ? 'bg-brand-primary/15 text-text-primary font-bold ring-1 ring-brand-primary/25'
+                        : 'text-text-secondary hover:bg-surface-3 hover:text-text-primary'
                     )}
                   >
                     <div className="flex items-center gap-3">
                       <Icon
                         size={18}
-                        className={isActive ? 'text-[#E07A3D]' : 'text-[#8E8E93]'}
+                        className={isActive ? 'text-brand-primary' : 'text-text-secondary'}
                       />
                       <span>{item.label}</span>
                     </div>
                     {item.badge && (
-                      <span className="rounded-full bg-[#202026] px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[10px] font-bold text-text-primary">
                         {item.badge}
                       </span>
                     )}
@@ -183,11 +185,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               })}
             </nav>
 
-            <div className="border-t border-[#26262B] p-4">
+            <div className="border-t border-border p-4">
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-rose-400 hover:bg-[#1A1A1F]"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-error hover:bg-surface-3"
               >
                 <LogOut size={16} /> Cerrar Sesión
               </button>

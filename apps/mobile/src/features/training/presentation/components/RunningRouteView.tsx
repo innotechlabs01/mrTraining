@@ -16,7 +16,7 @@ import * as Speech from 'expo-speech';
 import * as Haptics from 'expo-haptics';
 import ViewShot from 'react-native-view-shot';
 import { colors, spacing, typography, radius } from '../../../../shared/theme/tokens';
-import { MapPinIcon } from '../../../../shared/components/icons';
+import { MapPinIcon, WarningIcon } from '../../../../shared/components/icons';
 import { texts } from '../../../../shared/i18n/texts';
 
 const t = texts.screens.runningRouteView;
@@ -456,7 +456,10 @@ export function RunningRouteView({
             </Text>
           </View>
           {progress.isOffRoute && (
-            <Text style={styles.offRouteText}>⚠ {t.offRoute}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <WarningIcon size={14} color={colors.error} />
+              <Text style={styles.offRouteText}>{t.offRoute}</Text>
+            </View>
           )}
         </View>
       )}

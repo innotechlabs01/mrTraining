@@ -113,7 +113,7 @@ export default function RootLayout({
             <QueryProvider>
               <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
                 {children}
-                <Toaster position="top-right" richColors theme="dark" />
+                <Toaster position="top-right" richColors theme="system" />
               </ThemeProvider>
             </QueryProvider>
           </ClerkProviderClient>

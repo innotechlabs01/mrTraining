@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlashList } from '@shopify/flash-list';
 import { colors, layout, spacing, typography } from '../../../../shared/theme/tokens';
 import { ScreenHeader } from '../../../../shared/components/ui/ScreenHeader';
+import { Skeleton } from '../../../../shared/components/ui/Skeleton';
 import { Badge } from '../../../../shared/components/ui/Badge';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BadgeAny = Badge as any;
@@ -114,7 +115,7 @@ export function MyTicketsScreen() {
       <SafeAreaView style={styles.container}>
         <ScreenHeader title="Mis tickets" onBack={() => navigation.goBack()} />
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <Skeleton.List rows={4} height={76} />
         </View>
       </SafeAreaView>
     );

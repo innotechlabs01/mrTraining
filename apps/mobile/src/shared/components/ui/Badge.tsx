@@ -1,16 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../theme/tokens';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { colors, radius, spacing, typography, withAlpha } from '../../theme/tokens';
+import { AnimatedPressable } from './AnimatedPressable';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'primary';
 type Size = 'sm' | 'md' | 'lg';
 
 const TONE_STYLES: Record<Tone, { bg: string; fg: string }> = {
   neutral: { bg: colors.surfaceRaised, fg: colors.textSecondary },
-  success: { bg: `${colors.success}22`, fg: colors.success },
-  warning: { bg: `${colors.warning}22`, fg: colors.warning },
-  error: { bg: `${colors.error}22`, fg: colors.error },
-  primary: { bg: `${colors.primary}22`, fg: colors.primary },
+  success: { bg: withAlpha(colors.success, 0.14), fg: colors.success },
+  warning: { bg: withAlpha(colors.warning, 0.14), fg: colors.warning },
+  error: { bg: withAlpha(colors.error, 0.14), fg: colors.error },
+  primary: { bg: withAlpha(colors.primary, 0.14), fg: colors.primary },
 };
 
 // Visual pill heights (non-interactive) — never 44px on a plain status pill.
@@ -46,46 +47,61 @@ export function Badge({
 }: Props) {
   const { bg, fg } = TONE_STYLES[tone];
   const isInteractive = interactive || !!onPress;
-  const Component = isInteractive ? Pressable : View;
+
+  const buildContainerStyle = (pressed: boolean) => [
+    styles.badge,
+    { backgroundColor: bg, height: SIZE_HEIGHT[size] },
+    isInteractive && styles.interactive,
+    onPress && !disabled && !loading && pressed && styles.pressed,
+    disabled && styles.disabled,
+    selected && styles.selected,
+    loading && styles.loading,
+    error && styles.error,
+    empty && styles.empty,
+  ];
+
+  const content = loading ? (
+    <ActivityIndicator size="small" color={error ? colors.onError : fg} />
+  ) : (
+    <>
+      {icon}
+      <Text
+        style={[
+          styles.text,
+          { color: fg },
+          size === 'lg' && styles.textLg,
+          disabled && styles.textDisabled,
+          selected && styles.textSelected,
+          error && styles.textError,
+        ]}
+      >
+        {text}
+      </Text>
+    </>
+  );
+
+  if (!isInteractive) {
+    return (
+      <View
+        accessibilityState={{ disabled, selected, busy: loading }}
+        style={buildContainerStyle(false)}
+      >
+        {content}
+      </View>
+    );
+  }
 
   return (
-    <Component
-      accessibilityRole={isInteractive ? 'button' : undefined}
+    <AnimatedPressable
+      accessibilityRole="button"
       accessibilityState={{ disabled, selected, busy: loading }}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.badge,
-        { backgroundColor: bg },
-        { height: SIZE_HEIGHT[size] },
-        isInteractive && styles.interactive,
-        onPress && !disabled && !loading && pressed && styles.pressed,
-        disabled && styles.disabled,
-        selected && styles.selected,
-        loading && styles.loading,
-        error && styles.error,
-        empty && styles.empty,
-      ]}
+      haptic="selection"
+      style={({ pressed }) => buildContainerStyle(pressed)}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={fg} />
-      ) : (
-        <>
-          {icon}
-          <Text
-            style={[
-              styles.text,
-              { color: fg },
-              size === 'lg' && styles.textLg,
-              disabled && styles.textDisabled,
-              selected && styles.textSelected,
-            ]}
-          >
-            {text}
-          </Text>
-        </>
-      )}
-    </Component>
+      {content}
+    </AnimatedPressable>
   );
 }
 
@@ -95,19 +111,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
     borderRadius: radius.full,
     paddingHorizontal: spacing.sm + spacing.xs,
   },
   interactive: { minHeight: 44, minWidth: 44, paddingHorizontal: spacing.md },
-  text: { ...typography.label, fontSize: 10, lineHeight: 14 },
+  text: { ...typography.label, fontSize: 10, lineHeight: 14, fontVariant: ['tabular-nums'] },
   textLg: { fontSize: 11 },
   textDisabled: { opacity: 0.5 },
   textSelected: { color: colors.primary },
-  pressed: { opacity: 0.8 },
+  textError: { color: colors.onError },
+  pressed: { opacity: 0.85 },
   loading: { opacity: 0.6 },
-  error: { backgroundColor: colors.error, opacity: 0.9 },
+  error: { backgroundColor: colors.error },
   empty: { backgroundColor: colors.surfaceRaised, opacity: 0.5 },
   disabled: { opacity: 0.6 },
-  selected: { backgroundColor: `${colors.primary}22` },
+  selected: { backgroundColor: withAlpha(colors.primary, 0.14) },
 });

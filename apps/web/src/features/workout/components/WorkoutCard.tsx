@@ -192,7 +192,7 @@ export function WorkoutCard({
           {onStart && workout.status !== 'completed' && (
             <button
               onClick={() => onStart(workout)}
-              className="flex items-center gap-2 px-4 py-1.5 text-sm font-medium bg-[#FF6B00] text-[#0A0B0D] rounded-md hover:bg-[#FF6B00]/90 transition-colors"
+              className="flex items-center gap-2 px-4 py-1.5 text-sm font-medium bg-[#15AAF2] text-[#0A0B0D] rounded-md hover:bg-[#15AAF2]/90 transition-colors"
             >
               <Play className="w-4 h-4" />
               Start

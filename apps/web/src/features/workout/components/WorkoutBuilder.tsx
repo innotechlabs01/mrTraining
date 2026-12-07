@@ -276,7 +276,7 @@ export function WorkoutBuilder({
               </p>
               <button
                 onClick={() => setShowExerciseLibrary(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-[#FF6B00] text-white rounded-lg font-medium hover:bg-[#FF6B00]/90 transition-colors"
+                className="flex items-center gap-2 px-4 py-2 bg-[#15AAF2] text-white rounded-lg font-medium hover:bg-[#15AAF2]/90 transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 Add Exercise
@@ -330,7 +330,7 @@ export function WorkoutBuilder({
               {/* Add Exercise Button */}
               <button
                 onClick={() => setShowExerciseLibrary(true)}
-                className="w-full py-4 border-2 border-dashed border-[#2A2A2C] rounded-lg text-[rgba(255,255,255,0.4)] hover:border-[#FF6B00] hover:text-[#FF6B00] transition-colors flex items-center justify-center gap-2"
+                className="w-full py-4 border-2 border-dashed border-[#2A2A2C] rounded-lg text-[rgba(255,255,255,0.4)] hover:border-[#15AAF2] hover:text-[#15AAF2] transition-colors flex items-center justify-center gap-2"
               >
                 <Plus className="w-5 h-5" />
                 Add Exercise
@@ -378,7 +378,7 @@ export function WorkoutBuilder({
           </button>
           <button
             onClick={handlePublish}
-            className="flex items-center gap-2 px-6 py-2 bg-[#FF6B00] text-white rounded-lg font-medium hover:bg-[#FF6B00]/90 transition-colors"
+            className="flex items-center gap-2 px-6 py-2 bg-[#15AAF2] text-white rounded-lg font-medium hover:bg-[#15AAF2]/90 transition-colors"
           >
             <Play className="w-4 h-4" />
             Publish

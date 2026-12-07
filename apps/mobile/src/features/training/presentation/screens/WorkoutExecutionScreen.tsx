@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePreventRemove } from '@react-navigation/native';
 import polyline from '@mapbox/polyline';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, layout, radius, spacing, typography } from '../../../../shared/theme/tokens';
@@ -178,6 +179,23 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
     vm.handleNext()
   }
 
+  const isActiveExecution = !vm.isLoading && !vm.isError && !!vm.data && !!vm.currentExercise && !vm.completed;
+
+  usePreventRemove(isActiveExecution, ({ data }) => {
+    Alert.alert(
+      '¿Salir del entrenamiento?',
+      'Tu progreso guardado se mantendrá, pero la serie actual se detendrá.',
+      [
+        { text: 'Seguir entrenando', style: 'cancel' },
+        {
+          text: 'Salir',
+          style: 'destructive',
+          onPress: () => navigation.dispatch(data.action),
+        },
+      ],
+    );
+  });
+
   // Up-next exercises (next 1-2 exercises).
   const upcomingExercises = useMemo(
     () =>
@@ -199,7 +217,9 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
         onDismiss={() => vm.setShowBadgeToast(false)}
       />
       <View style={styles.headerRow}>
-        <ScreenHeader title={vm.title} onBack={() => navigation.goBack()} />
+        <View style={styles.headerLeft}>
+          <ScreenHeader title={vm.title} onBack={() => navigation.goBack()} />
+        </View>
         <View style={styles.headerRight}>
           {isRunningExercise && (
             <View style={styles.gpsStatus}>
@@ -311,7 +331,7 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
               />
             ) : null}
 
-            {/* Rep Counter with form validation */}
+            {/* Rep Counter — always allows manual gym-floor logging; shows form badge when AI active */}
             {!vm.isTimeMode ? (
               <RepCounter
                 currentReps={vm.currentReps}
@@ -320,7 +340,7 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
                 formThreshold={FORM_SCORE_THRESHOLD}
                 onIncrement={() => vm.setCurrentReps((r) => r + 1)}
                 onDecrement={() => vm.setCurrentReps((r) => Math.max(0, r - 1))}
-                isAutoCount
+                isAutoCount={vm.hasConsent && vm.formScore > 0}
               />
             ) : null}
 
@@ -350,23 +370,31 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
               fixedWidth
             />
 
-            <PrimaryButton
-              label={vm.buttonLabel}
-              onPress={vm.handleNext}
-              disabled={vm.isLoggingSet}
-            />
-
             {/* Up Next Preview */}
             <UpNextPreview exercises={upcomingExercises} />
           </>
         )}
       </ScrollView>
+      {isActiveExecution ? (
+        <View testID="workout-execution-footer" style={styles.stickyFooter}>
+          <PrimaryButton
+            label={vm.buttonLabel}
+            size="lg"
+            onPress={vm.handleNext}
+            disabled={vm.isLoggingSet}
+            loading={vm.isLoggingSet}
+          />
+        </View>
+      ) : null}
       {vm.restSecondsLeft != null ? (
         <RestOverlay
           secondsLeft={vm.restSecondsLeft}
           skipLabel={t.skipRest}
           onComplete={() => vm.setRestSecondsLeft(null)}
           onSkip={() => vm.setRestSecondsLeft(null)}
+          onAdjust={(delta) =>
+            vm.setRestSecondsLeft((s) => (s == null ? null : Math.max(5, s + delta)))
+          }
         />
       ) : null}
       {vm.demoVisible && vm.currentExercise && hasVideoSource(vm.demoVideoUrl) ? (
@@ -385,11 +413,23 @@ export function WorkoutExecutionScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.base },
-  content: { padding: layout.pagePadding, paddingBottom: 120, gap: spacing.lg },
+  content: { padding: layout.pagePadding, paddingBottom: spacing.xl, gap: spacing.lg },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingRight: spacing.md,
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  stickyFooter: {
+    paddingHorizontal: layout.pagePadding,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.base,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   headerRight: {
     flexDirection: 'row',

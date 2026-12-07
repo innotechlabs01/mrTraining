@@ -233,7 +233,7 @@ export function WorkoutExecution({
                     setRestTimeRemaining(null)
                     setIsRunning(true)
                   }}
-                  className="px-6 py-3 rounded-full bg-[#FF6B00] text-white font-semibold"
+                  className="px-6 py-3 rounded-full bg-[#15AAF2] text-white font-semibold"
                 >
                   Skip Rest
                 </button>
@@ -278,14 +278,14 @@ export function WorkoutExecution({
                     initial={false}
                     animate={{
                       scale: isCurrent ? 1.02 : 1,
-                      borderColor: isCurrent ? '#FF6B00' : '#2A2A2C',
+                      borderColor: isCurrent ? '#15AAF2' : '#2A2A2C',
                     }}
                     className={cn(
                       'p-4 rounded-lg border-2 transition-all',
                       isCompleted
                         ? 'bg-green-500/10 border-green-500/30'
                         : 'bg-[#1A1A1C] border-[#2A2A2C]',
-                      isCurrent && 'ring-2 ring-[#FF6B00]'
+                      isCurrent && 'ring-2 ring-[#15AAF2]'
                     )}
                   >
                     <div className="flex items-center justify-between">
@@ -359,7 +359,7 @@ export function WorkoutExecution({
           {completedSets === totalSets ? (
             <button
               onClick={handleFinish}
-              className="flex items-center gap-2 px-6 py-3 bg-[#FF6B00] text-white rounded-lg font-semibold hover:bg-[#FF6B00]/90 transition-colors"
+              className="flex items-center gap-2 px-6 py-3 bg-[#15AAF2] text-white rounded-lg font-semibold hover:bg-[#15AAF2]/90 transition-colors"
             >
               <Trophy className="w-5 h-5" />
               Finish Workout
@@ -412,11 +412,11 @@ export function WorkoutExecution({
                     max="10"
                     value={completionData.rpe}
                     onChange={(e) => setCompletionData(prev => ({ ...prev, rpe: parseInt(e.target.value) }))}
-                    className="w-full h-2 bg-[#1C1C1C] rounded-lg appearance-none cursor-pointer accent-[#FF6B00]"
+                    className="w-full h-2 bg-[#1C1C1C] rounded-lg appearance-none cursor-pointer accent-[#15AAF2]"
                   />
                   <div className="flex justify-between text-xs text-[rgba(255,255,255,0.4)] mt-1">
                     <span>Easy</span>
-                    <span className="font-bold text-[#FF6B00]">{completionData.rpe}</span>
+                    <span className="font-bold text-[#15AAF2]">{completionData.rpe}</span>
                     <span>Max</span>
                   </div>
                 </div>
@@ -432,11 +432,11 @@ export function WorkoutExecution({
                     max="10"
                     value={completionData.soreness}
                     onChange={(e) => setCompletionData(prev => ({ ...prev, soreness: parseInt(e.target.value) }))}
-                    className="w-full h-2 bg-[#1C1C1C] rounded-lg appearance-none cursor-pointer accent-[#FF6B00]"
+                    className="w-full h-2 bg-[#1C1C1C] rounded-lg appearance-none cursor-pointer accent-[#15AAF2]"
                   />
                   <div className="flex justify-between text-xs text-[rgba(255,255,255,0.4)] mt-1">
                     <span>None</span>
-                    <span className="font-bold text-[#FF6B00]">{completionData.soreness}</span>
+                    <span className="font-bold text-[#15AAF2]">{completionData.soreness}</span>
                     <span>Very Sore</span>
                   </div>
                 </div>
@@ -452,11 +452,11 @@ export function WorkoutExecution({
                     max="10"
                     value={completionData.energy}
                     onChange={(e) => setCompletionData(prev => ({ ...prev, energy: parseInt(e.target.value) }))}
-                    className="w-full h-2 bg-[#1C1C1C] rounded-lg appearance-none cursor-pointer accent-[#FF6B00]"
+                    className="w-full h-2 bg-[#1C1C1C] rounded-lg appearance-none cursor-pointer accent-[#15AAF2]"
                   />
                   <div className="flex justify-between text-xs text-[rgba(255,255,255,0.4)] mt-1">
                     <span>Exhausted</span>
-                    <span className="font-bold text-[#FF6B00]">{completionData.energy}</span>
+                    <span className="font-bold text-[#15AAF2]">{completionData.energy}</span>
                     <span>Energized</span>
                   </div>
                 </div>
@@ -484,7 +484,7 @@ export function WorkoutExecution({
                 </button>
                 <button
                   onClick={handleComplete}
-                  className="flex-1 py-3 rounded-lg bg-[#FF6B00] text-white font-semibold hover:bg-[#FF6B00]/90 transition-colors"
+                  className="flex-1 py-3 rounded-lg bg-[#15AAF2] text-white font-semibold hover:bg-[#15AAF2]/90 transition-colors"
                 >
                   Save Workout
                 </button>

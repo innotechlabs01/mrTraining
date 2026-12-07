@@ -1,5 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { colors, radius, spacing, typography } from '../../theme/tokens';
 
 type Tone = 'primary' | 'success' | 'warning' | 'error';
@@ -25,8 +32,22 @@ type Props = {
 };
 
 export function ProgressBar({ progress, tone = 'primary', size = 'sm', showLabel = false, label }: Props) {
-  const clamped = Math.min(Math.max(progress, 0), 1);
+  const clamped = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
   const pct = Math.round(clamped * 100);
+  const animatedPct = useSharedValue(clamped * 100);
+
+  useEffect(() => {
+    animatedPct.value = withTiming(clamped * 100, {
+      duration: 450,
+      easing: Easing.out(Easing.cubic),
+      reduceMotion: ReduceMotion.System,
+    });
+  }, [clamped, animatedPct]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${animatedPct.value}%`,
+  }));
+
   return (
     <View style={styles.wrap}>
       <View
@@ -36,12 +57,12 @@ export function ProgressBar({ progress, tone = 'primary', size = 'sm', showLabel
         accessibilityLabel={label}
         style={[styles.track, { height: HEIGHT[size] }]}
       >
-        <View style={[styles.fill, { width: `${clamped * 100}%`, backgroundColor: TONE_FILL[tone] }]} />
+        <Animated.View style={[styles.fill, { backgroundColor: TONE_FILL[tone] }, fillStyle]} />
       </View>
       {showLabel ? (
         <View style={styles.labelRow}>
           {label ? <Text style={styles.text}>{label}</Text> : null}
-          <Text style={styles.text}>{pct}%</Text>
+          <Text style={[styles.text, styles.pct]}>{pct}%</Text>
         </View>
       ) : null}
     </View>
@@ -58,4 +79,5 @@ const styles = StyleSheet.create({
   fill: { borderRadius: radius.full, height: '100%' },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   text: { ...typography.caption, color: colors.textSecondary },
+  pct: { fontVariant: ['tabular-nums'] },
 });
