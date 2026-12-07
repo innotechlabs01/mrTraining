@@ -27,17 +27,6 @@
 - [x] T-UI-7: dev-react-native + ux-ui — Ola 2 Visual Fitness-Pro: `ActivityRings` animados con Reanimated (`withTiming` 800ms), PRs reales (`usePRs`) conectados + eliminado `FlashList` vertical anidado en `TodayScreen`, y normalizado stroke `2px` en `icons/index.tsx`.
 - [x] T-UI-8: dev-react-native + ux-ui — Ola 3 Skeleton shimmer fix (`Skeleton.tsx` shimmer standalone + `ShimmerContext` sin doble opacidad), `StatGrid` `empty` prop, y reemplazo de `ActivityIndicator` full-screen por `Skeleton` en `MyTicketsScreen`, `TicketChatScreen`, `MembershipPlansListScreen`.
 - [x] T-UI-9: dev-react-native + ux-ui — Ola 3 Higiene de tokens & cohesión de cards: `Paywall.tsx` migrado 100% a `tokens.ts` + `react-native-safe-area-context`, `IntervalTracker.tsx` sin hexes hardcoded, y `SessionListCard.tsx` con `AnimatedPressable` + hápticos.
-- [x] T-UI-W1: dev-front + ux-ui — Web Design System & Typography P0 (`apps/web`): fixed `next/font` vars in `globals.css` + `tailwind.config.ts`, unified dark surface ramp with mobile AthletePro (`#0B0F0E`/`#151B19`/`#1C2320`), added CVD-safe `data.teal`/`data.violet`, synced `<Toaster theme="system" />`.
-- [x] T-UI-W2: dev-front + ux-ui — Web Primitives WCAG AA (`apps/web`): fixed `Button.tsx` primary contrast (`text-text-inverse` 7.7:1 AAA) + `icon` min target, fixed `Card.tsx` header/footer spacing.
-- [x] T-UI-W3: dev-front + ux-ui — Rebrand Panel Admin (`apps/web`): migrated `admin/layout.tsx`, `FitFlowSidebar.tsx`, `FitFlowHeader.tsx` from legacy orange "Fitflow" (`#E07A3D`) to MR Training (`#15AAF2`, semantic surfaces, MR logo, Spanish copy).
-- [x] T-UI-W4: dev-front + ux-ui — Coach OS Dashboard & Chrome (`apps/web`): `CoachDashboard.tsx` skeleton + Light/Dark semantic tokens + unified ES + `next/link`; `TopBar.tsx` dynamic route title + ES date + `lg:left-64`; `CoachSidebar.tsx` grouped into 3 sections (`Entrenamiento`, `Negocio`, `Marca y Soporte`).
-- [x] T-UI-W5: dev-front + ux-ui — Web Landings (`apps/web`): unified `MR Training` branding, WCAG AA CTAs, real `disabled` button, `LandingPage.tsx` skeleton, removed unloaded `'Oswald'` from `landing.css`.
-- [x] T-UI-W7: dev-front + ux-ui — Web UI cleanup: zero `#FF6B00`/`#E07A3D`/`Fitflow` leftovers (`ClerkProviderClient`, `SplashScreen`, `admin/dashboard`, `admin/billing`, `CommandPalette`, `admin/MetricCard`, `live-workout/RestTimer`, `WorkoutCard`, `WorkoutExecution`, `ExerciseLibrary`, `ExerciseCard`, `WorkoutBuilder`, `logo.tsx`).
-- [x] T-ARCH-4: qa + dev-react-native — Estandarizar E2E core: añadidos `testID` estables (`recovery-score-*`, `running-scoreboard`, `workout-execution-footer`) + 3 flujos Maestro E2E (`workout_execution.yaml`, `recovery_checkin.yaml`, `running_scoreboard.yaml`).
-- [x] T-ARCH-2: dev-backend + qa — Go API unit tests añadidos para 5 paquetes sin cobertura (`alert`, `checkin`, `dashboard`, `routine`, `store`) — todos verdes.
-- [x] T-ARCH-6: dev-backend + qa — Seed QA idempotente PostgreSQL (`scripts/seed-qa.sql` + `scripts/seed-qa.sh`, `ON CONFLICT DO NOTHING`, bloqueo contra producción).
-- [x] T-ARCH-1 / T-ARCH-3: architect + dev-front — Retirado `@libsql/client` sin uso de `apps/web/package.json`; creados contratos Zod Go↔Web (`apps/web/src/features/shared/api/contracts.ts`) + 6 contract tests (`contracts.test.ts`).
-- [x] T-ARCH-5: dev-react-native — Extraídos helpers puros de `EventsScreen` y `HistoryScreen` (-424 LOC) en `eventsScreenHelpers.ts` y `historyScreenHelpers.ts` + 47 unit tests verdes.
 - [x] T-001.9: dev-database — `441_user_identities_rls.sql` RLS + GRANT (committed 8d0e63c)
 - [x] T-001: Migrar auth mobile de Clerk a Firebase (architect done)
 - [x] T-001.1: dev-database — migración `440_firebase_auth_user_identities.sql` aplicada + synced (committed 150a863). **Gap:** sin RLS/GRANT `user_identities` → T-001.9.
@@ -46,8 +35,18 @@
 
 ## Review
 - [ ] T-001: QA <pending> | code-reviewer <pending> | security-hacker <pending>
-- [ ] T-UI-6 / T-UI-10: qa — `apps/mobile` verificado: `tsc --noEmit` (0 errores) + `npm test` 113/113 suites (643/643 tests) verdes tras Ola 1, Ola 2 y Ola 3. **Pendiente validación visual en simulador iOS / dispositivo Android real con Maestro** (MCP mobile no disponible en esta sesión).
-- [x] T-UI-W6: qa — `apps/web` verificado: `tsc --noEmit` (0 errores), Jest 38/38 suites (282/282 tests) verdes, `pnpm build` (Next.js producción) verde. Listo para USER GATE.
+- [ ] T-UI-6 / T-UI-10: qa — `apps/mobile` verificado: `tsc --noEmit` (0 errores) + `npm test` 115/115 suites verdes tras Ola 1, Ola 2 y Ola 3. **BLOCKED: pendiente validación visual en simulador iOS / dispositivo Android real con Maestro** (MCP mobile no disponible en esta sesión).
 
 ## Done
-- [ ]
+- [x] T-UI-W1: dev-front + ux-ui — Web Design System & Typography P0 (`apps/web`): fixed `next/font` vars in `globals.css` + `tailwind.config.ts`, unified dark surface ramp with mobile AthletePro (`#0B0F0E`/`#151B19`/`#1C2320`), added CVD-safe `data.teal`/`data.violet`, synced `<Toaster theme="system" />`. (Approved)
+- [x] T-UI-W2: dev-front + ux-ui — Web Primitives WCAG AA (`apps/web`): fixed `Button.tsx` primary contrast (`text-text-inverse` 7.7:1 AAA) + `icon` min target, fixed `Card.tsx` header/footer spacing. (Approved)
+- [x] T-UI-W3: dev-front + ux-ui — Rebrand Panel Admin (`apps/web`): migrated `admin/layout.tsx`, `FitFlowSidebar.tsx`, `FitFlowHeader.tsx` from legacy orange "Fitflow" (`#E07A3D`) to MR Training (`#15AAF2`, semantic surfaces, MR logo, Spanish copy). (Approved)
+- [x] T-UI-W4: dev-front + ux-ui — Coach OS Dashboard & Chrome (`apps/web`): `CoachDashboard.tsx` skeleton + Light/Dark semantic tokens + unified ES + `next/link`; `TopBar.tsx` dynamic route title + ES date + `lg:left-64`; `CoachSidebar.tsx` grouped into 3 sections (`Entrenamiento`, `Negocio`, `Marca y Soporte`). (Approved)
+- [x] T-UI-W5: dev-front + ux-ui — Web Landings (`apps/web`): unified `MR Training` branding, WCAG AA CTAs, real `disabled` button, `LandingPage.tsx` skeleton, removed unloaded `'Oswald'` from `landing.css`. (Approved)
+- [x] T-UI-W6: qa — `apps/web` verificado: `tsc --noEmit` (0 errores), Jest 39/39 suites verdes, `pnpm build` (Next.js producción) verde. (Approved)
+- [x] T-UI-W7: dev-front + ux-ui — Web UI cleanup: zero `#FF6B00`/`#E07A3D`/`Fitflow` leftovers across `apps/web`. (Approved)
+- [x] T-ARCH-1 / T-ARCH-3: architect + dev-front — Retirado `@libsql/client` sin uso de `apps/web/package.json`; creados contratos Zod Go↔Web (`apps/web/src/features/shared/api/contracts.ts`) + 6 contract tests (`contracts.test.ts`). (Approved)
+- [x] T-ARCH-2: dev-backend + qa — Go API unit tests añadidos para 5 paquetes sin cobertura (`alert`, `checkin`, `dashboard`, `routine`, `store`) — todos verdes. (Approved)
+- [x] T-ARCH-4: qa + dev-react-native — Estandarizar E2E core: añadidos `testID` estables (`recovery-score-*`, `running-scoreboard`, `workout-execution-footer`) + 3 flujos Maestro E2E (`workout_execution.yaml`, `recovery_checkin.yaml`, `running_scoreboard.yaml`). (Approved)
+- [x] T-ARCH-5: dev-react-native — Extraídos helpers puros de `EventsScreen` y `HistoryScreen` (-424 LOC) en `eventsScreenHelpers.ts` y `historyScreenHelpers.ts` + 47 unit tests verdes. (Approved)
+- [x] T-ARCH-6: dev-backend + qa — Seed QA idempotente PostgreSQL (`scripts/seed-qa.sql` + `scripts/seed-qa.sh`, `ON CONFLICT DO NOTHING`, bloqueo contra producción). (Approved)
