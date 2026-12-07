@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updateProfile, type User } from '@react-native-firebase/auth';
+import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, signInWithEmailAndPassword, signOut, updateProfile, type User } from '@react-native-firebase/auth';
 import { smartClient as apiClient } from '../../../../../infrastructure/api/client';
 import { showToast } from '../../../../../shared/components/ui/Toast';
 import {
@@ -173,9 +173,20 @@ export function useSignInForm({
           const cu = getAuth().currentUser;
           if (cu) { await updateProfile(cu, { displayName: fullName.trim() }); }
         }
+        const createdUser = getAuth().currentUser ?? credential.user;
+        // Backend enforces email_verified=true (security F1); trigger verification email on fresh sign-up.
+        if (createdUser && !createdUser.emailVerified) {
+          sendEmailVerification(createdUser)
+            .then(() => {
+              showToast('info', 'Verifica tu correo', 'Te enviamos un enlace de verificación a tu correo.');
+            })
+            .catch((veErr: unknown) => {
+              console.warn('[Auth] sendEmailVerification failed:', veErr);
+            });
+        }
         // register-with-code first: provision/link coach server-side.
         const registered = await registerFirebaseUserWithCoachCode(
-          getAuth().currentUser ?? credential.user,
+          createdUser,
           normalizedCode,
         );
         await afterSessionActive(normalizedCode, false);

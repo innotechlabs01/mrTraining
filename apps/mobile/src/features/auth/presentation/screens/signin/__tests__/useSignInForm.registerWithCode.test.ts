@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from '@react-native-firebase/auth';
+import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword } from '@react-native-firebase/auth';
 import { smartClient } from '../../../../../../infrastructure/api/client';
 import { registerFirebaseUserWithCoachCode } from '../../../../services/registerWithCode';
 import { useSignInForm } from '../useSignInForm';
@@ -14,6 +14,7 @@ jest.mock('@react-native-firebase/auth', () => ({
     user: { uid: 'u1', email: 'e@x.com', displayName: null },
   })),
   updateProfile: jest.fn(async () => undefined),
+  sendEmailVerification: jest.fn(async () => undefined),
   signOut: jest.fn(async () => undefined),
   onAuthStateChanged: jest.fn(() => () => undefined),
 }));
@@ -93,6 +94,7 @@ describe('useSignInForm → register-with-code', () => {
     });
 
     expect(createUserWithEmailAndPassword).toHaveBeenCalledWith(expect.anything(), 'e@x.com', 'password123');
+    expect(sendEmailVerification).toHaveBeenCalledWith(expect.objectContaining({ uid: 'u1' }));
     expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({ uid: 'u1' }), 'MR-YH9R');
     expect(onCoachLinked).toHaveBeenCalledTimes(1);
   });

@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Constants from 'expo-constants';
 import { getAuth } from '@react-native-firebase/auth';
 import { showToast } from '../../../../../shared/components/ui/Toast';
+import { colors, radius, spacing, typography } from '../../../../../shared/theme/tokens';
 import { signInWithGoogle, signInWithApple } from '../../../../../infrastructure/auth/socialAuth';
 import { registerFirebaseUserWithCoachCode } from '../../../services/registerWithCode';
 import type { RootStackParamList } from '../../../../../navigation/Navigation';
@@ -74,11 +75,25 @@ export function SocialAuthButtons() {
 
   return (
     <>
-      <Pressable style={styles.btn} onPress={onGoogle} disabled={loading}>
+      <Pressable
+        style={({ pressed }) => [styles.btn, pressed && styles.btnPressed, loading && styles.btnDisabled]}
+        onPress={onGoogle}
+        disabled={loading}
+        accessibilityRole="button"
+        accessibilityLabel="Continuar con Google"
+        testID="social-google-btn"
+      >
         <Text style={styles.txt}>Continuar con Google</Text>
       </Pressable>
       {Platform.OS === 'ios' ? (
-        <Pressable style={styles.btn} onPress={onApple} disabled={loading}>
+        <Pressable
+          style={({ pressed }) => [styles.btn, pressed && styles.btnPressed, loading && styles.btnDisabled]}
+          onPress={onApple}
+          disabled={loading}
+          accessibilityRole="button"
+          accessibilityLabel="Continuar con Apple"
+          testID="social-apple-btn"
+        >
           <Text style={styles.txt}>Continuar con Apple</Text>
         </Pressable>
       ) : null}
@@ -87,6 +102,27 @@ export function SocialAuthButtons() {
 }
 
 const styles = StyleSheet.create({
-  btn: { paddingVertical: 12, borderRadius: 8, borderWidth: 1, alignItems: 'center', marginVertical: 6 },
-  txt: { fontWeight: '600' },
+  btn: {
+    minHeight: 48,
+    paddingVertical: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: spacing.xs + 2,
+  },
+  btnPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  btnDisabled: {
+    opacity: 0.5,
+  },
+  txt: {
+    ...typography.body,
+    color: colors.text,
+    fontWeight: '600',
+  },
 });
