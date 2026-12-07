@@ -43,72 +43,37 @@ import {
 } from '../../../../shared/components/icons';
 import type { AthleteTabParamList } from '../../../../navigation/AthleteTabs';
 import type { RootStackParamList } from '../../../../navigation/Navigation';
-import { nextOccurrence, toISODate } from '../../application/planSchedule';
+import { toISODate } from '../../application/planSchedule';
+import {
+  DAYS_LABELS,
+  MONTHS,
+  NAV,
+  computePlanInfo,
+  filterWorkouts,
+  formatDayLabel,
+  formatSessionDate,
+  getNextWorkout,
+  getUpcomingWorkoutItems,
+  groupWorkoutsByWeek,
+  normalizeUpcomingSessions,
+  normalizeWorkoutsResponse,
+  toneForProgress,
+  toneForStatus,
+  type HistoryItem,
+  type NavFilter,
+  type ProgressSummary,
+  type Workout,
+} from '../../application/historyScreenHelpers';
 import { texts } from '../../../../shared/i18n/texts';
 
 const t = texts.screens.historyScreen;
 const tUp = texts.screens.planInfoSections;
 const tHist = texts.screens.planHistorySections;
 
-const NAV = {
-  ALL: 'all',
-  COMPLETED: 'completed',
-  PENDING: 'pending',
-} as const;
-
-type NavFilter = (typeof NAV)[keyof typeof NAV];
-
 type Nav = CompositeNavigationProp<
   BottomTabNavigationProp<AthleteTabParamList, 'History'>,
   NativeStackNavigationProp<RootStackParamList>
 >;
-
-type Workout = {
-  id: string;
-  contentName: string;
-  contentType: string;
-  modality: string;
-  startDate: string;
-  endDate?: string;
-  status: string;
-  progress: number;
-  daysOfWeek?: number[];
-};
-
-type TrainingSession = {
-  id: string;
-  title: string;
-  scheduledAt: string;
-  endAt?: string;
-  location?: string;
-  status: string;
-};
-
-type ProgressSummary = {
-  workoutsCompleted: number;
-  totalVolume: number;
-  avgCompletionRate: number;
-  streak: number;
-};
-
-type HistoryItem =
-  | { type: 'week'; label: string; weekStart: string }
-  | { type: 'workout'; workout: Workout };
-
-const DAYS_LABELS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MONTHS = [
-  'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-  'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-];
-
-type BadgeTone = 'primary' | 'success' | 'warning' | 'error' | 'neutral';
-
-function toneForStatus(status: string): BadgeTone {
-  const s = status.toLowerCase();
-  if (s === 'completed' || s === 'active') return 'success';
-  if (s === 'pending' || s === 'scheduled') return 'warning';
-  return 'neutral';
-}
 
 export function HistoryScreen() {
   const navigation = useNavigation<Nav>();
@@ -130,11 +95,7 @@ export function HistoryScreen() {
     queryKey: ['athlete-workouts'],
     queryFn: async (): Promise<Workout[]> => {
       const res = await apiClient.get('/athlete/workouts');
-      const raw = Array.isArray(res.data)
-        ? res.data
-        : res.data?.data ?? res.data?.workouts ?? [];
-
-      return (Array.isArray(raw) ? (raw as Workout[]) : []) as Workout[];
+      return normalizeWorkoutsResponse(res.data);
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -147,23 +108,7 @@ export function HistoryScreen() {
     queryKey: ['upcoming-sessions'],
     queryFn: async () => {
       const res = await apiClient.get('/athlete/sessions');
-      const raw = Array.isArray(res.data)
-        ? res.data
-        : res.data?.data ?? res.data?.sessions ?? [];
-
-      const list: TrainingSession[] = Array.isArray(raw)
-        ? (raw as TrainingSession[])
-        : [];
-
-      const now = new Date();
-
-      return list
-        .filter((s) => new Date(s.scheduledAt) >= now)
-        .sort(
-          (a, b) =>
-            new Date(a.scheduledAt).getTime() -
-            new Date(b.scheduledAt).getTime(),
-        );
+      return normalizeUpcomingSessions(res.data);
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -192,100 +137,30 @@ export function HistoryScreen() {
 
   // --- Derived data ---
 
-  const filteredWorkouts = useMemo(() => {
-    const list = (workouts ?? []).filter((w) => {
-      if (filter === NAV.COMPLETED) return w.status === 'completed';
-      if (filter === NAV.PENDING) return w.status !== 'completed';
-      return true;
-    });
-    return list.sort((a, b) => b.startDate.localeCompare(a.startDate));
-  }, [workouts, filter]);
+  const filteredWorkouts = useMemo(
+    () => filterWorkouts(workouts ?? [], filter),
+    [workouts, filter],
+  );
 
-  const groupedHistory = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+  const groupedHistory = useMemo(
+    () => groupWorkoutsByWeek(filteredWorkouts),
+    [filteredWorkouts, todayStr],
+  );
 
-    const groups = new Map<string, { label: string; workouts: Workout[] }>();
+  const planInfo = useMemo(
+    () => computePlanInfo(workouts ?? [], todayStr),
+    [workouts, todayStr],
+  );
 
-    for (const w of filteredWorkouts) {
-      const wkStart = weekStart(w.startDate);
-      const existing = groups.get(wkStart);
-      if (existing) {
-        existing.workouts.push(w);
-      } else {
-        groups.set(wkStart, { label: weekLabel(wkStart, today), workouts: [w] });
-      }
-    }
+  const nextWorkout = useMemo(
+    () => getNextWorkout(workouts ?? [], tomorrowStr),
+    [workouts, tomorrowStr],
+  );
 
-    // Ordenar grupos de más reciente a más antiguo.
-    return Array.from(groups.entries())
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .flatMap(([, group]) => [
-        { type: 'week' as const, label: group.label, weekStart: '' },
-        ...group.workouts.map((w) => ({ type: 'workout' as const, workout: w })),
-      ]);
-  }, [filteredWorkouts, todayStr]);
-
-  const planInfo = useMemo(() => {
-    const list = workouts ?? [];
-
-    const openPlans = list.filter(
-      (w) =>
-        w.status !== 'completed' &&
-        (!w.endDate || w.endDate.slice(0, 10) >= todayStr),
-    );
-
-    const days = new Set<number>();
-
-    openPlans.forEach((w) =>
-      (w.daysOfWeek ?? []).forEach((d) => days.add(d)),
-    );
-
-    return {
-      assigned: list.length,
-      completed: list.filter((w) => w.status === 'completed').length,
-      days: [...days].sort((a, b) => a - b),
-    };
-  }, [workouts, todayStr]);
-
-  const nextWorkout = useMemo(() => {
-    return (
-      (workouts ?? [])
-        .filter((w) => w.status !== 'completed')
-        .map((w) => ({ ...w, nextDate: nextOccurrence(w, tomorrowStr) }))
-        .filter(
-          (w): w is Workout & { nextDate: string } =>
-            w.nextDate !== null,
-        )
-        .sort((a, b) => a.nextDate.localeCompare(b.nextDate))[0] ?? null
-    );
-  }, [workouts, tomorrowStr]);
-
-  const upcomingWorkoutItems: {
-    id: string;
-    contentName: string;
-    status: string;
-    nextDate: string;
-  }[] = useMemo(() => {
-    return (workouts ?? [])
-      .filter((w) => w.status !== 'completed')
-      .map((w) => ({
-        id: w.id,
-        contentName: w.contentName,
-        status: w.status,
-        nextDate: nextOccurrence(w, tomorrowStr),
-      }))
-      .filter(
-        (item): item is {
-          id: string;
-          contentName: string;
-          status: string;
-          nextDate: string;
-        } => item.nextDate !== null,
-      )
-      .sort((a, b) => a.nextDate.localeCompare(b.nextDate))
-      .slice(0, 5);
-  }, [workouts, tomorrowStr]);
+  const upcomingWorkoutItems = useMemo(
+    () => getUpcomingWorkoutItems(workouts ?? [], tomorrowStr, 5),
+    [workouts, tomorrowStr],
+  );
 
   const onOpenWorkout = useCallback(
     (id: string) => {
@@ -381,7 +256,7 @@ export function HistoryScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -401,13 +276,15 @@ export function HistoryScreen() {
           </Text>
           <View style={styles.runCtaRow}>
             <Pressable
-              style={styles.runCta}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.runCta, pressed && styles.runCtaPressed]}
               onPress={() => navigation.navigate('RunRecording')}
             >
               <Text style={styles.runCtaText}>Grabar carrera con GPS</Text>
             </Pressable>
             <Pressable
-              style={[styles.runCta, styles.runCtaSecondary]}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.runCta, styles.runCtaSecondary, pressed && styles.runCtaPressed]}
               onPress={() => navigation.navigate('RunningWorkoutList')}
             >
               <Text style={styles.runCtaSecondaryText}>Entrenos de Running</Text>
@@ -706,63 +583,6 @@ function RingLabel({
   );
 }
 
-function weekStart(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  const day = d.getDay(); // 0 = dom ... 6 = sáb
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // lunes = inicio de semana
-  return new Date(d.setDate(diff)).toISOString().slice(0, 10);
-}
-
-function weekLabel(weekStartStr: string, today: Date): string {
-  const wk = new Date(weekStartStr + 'T00:00:00');
-  const todayStart = new Date(today);
-  todayStart.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.round(
-    (todayStart.getTime() - wk.getTime()) / (1000 * 60 * 60 * 24),
-  );
-
-  if (diffDays === 0) return tHist.weekTitle;
-  if (diffDays === 7) return 'Semana pasada';
-  if (diffDays === 14) return 'Hace 2 semanas';
-
-  const [y, m, d] = weekStartStr.split('-').map(Number);
-  const end = new Date(y, m - 1, d + 6);
-  return `${d} ${MONTHS[m - 1]} - ${end.getDate()} ${MONTHS[end.getMonth()]}`;
-}
-
-function formatDayLabel(
-  startDate: string,
-  tomorrowStr: string,
-): string {
-  const datePart = startDate.slice(0, 10);
-
-  if (datePart === tomorrowStr) return tUp.tomorrow;
-
-  const [y, m, d] = datePart.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-
-  return `${dt.getDate()} ${MONTHS[dt.getMonth()]}`;
-}
-
-function formatSessionDate(dateStr: string): string {
-  try {
-    const d = new Date(dateStr);
-    const hh = d.getHours().toString().padStart(2, '0');
-    const mm = d.getMinutes().toString().padStart(2, '0');
-
-    return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${hh}:${mm}`;
-  } catch {
-    return dateStr;
-  }
-}
-
-function toneForProgress(progress: number): string {
-  if (progress >= 0.8) return colors.success;
-  if (progress >= 0.4) return colors.warning;
-  return colors.error;
-}
-
 const styles = StyleSheet.create({
   // Screen
   container: {
@@ -772,7 +592,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: layout.pagePadding,
     paddingTop: spacing.lg,
-    paddingBottom: 112,
+    paddingBottom: spacing.xl,
   },
   runCtaRow: {
     flexDirection: 'row',
@@ -781,26 +601,33 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   runCta: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.primary,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  runCtaPressed: {
+    opacity: 0.75,
+  },
   runCtaSecondary: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: `${colors.primary}60`,
+    borderColor: colors.border,
   },
   runCtaText: {
-    color: colors.onPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  runCtaSecondaryText: {
+    ...typography.caption,
     color: colors.primary,
     fontSize: 13,
-    fontWeight: '700',
+  },
+  runCtaSecondaryText: {
+    ...typography.caption,
+    color: colors.text,
+    fontSize: 13,
   },
   pageHeader: {
     marginBottom: spacing.xxl ?? spacing.lg * 3,

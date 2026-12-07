@@ -5,7 +5,9 @@
 @layer base {
   :root {
     --color-brand-primary: #15AAF2;
-    --color-brand-secondary: #0066FF;
+    --color-brand-secondary: #15AAF2;
+    --color-data-teal: #00BFA5;
+    --color-data-violet: #7C4DFF;
     --color-success: #34D399;
     --color-error: #FF5A5F;
     --color-warning: #FBBF24;
@@ -15,9 +17,8 @@
     --color-warning-soft: rgba(251, 191, 36, 0.12);
     --color-info-soft: rgba(59, 158, 255, 0.12);
 
-    --font-display: 'Montserrat', system-ui, sans-serif;
-    --font-body: 'Inter', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    /* Font CSS vars (--font-display, --font-body, --font-mono) are injected on
+       <html> by next/font/google in layout.tsx — never overwrite them here. */
 
     --bg: #F8FAFC;
     --bg-elevated: #FFFFFF;
@@ -28,9 +29,9 @@
     /* WCAG AA: text on #F8FAFC needs ≥4.5:1. #8A8A8A/#94A3B8 fail. #6B7280 passes. */
     --text-tertiary: #6B7280;
     --text-muted: #6B7280;
-    /* Text sitting ON the blue accent. Design system §1.1: never white on blue
-       in dark mode. */
-    --text-inverse: #FFFFFF;
+    /* Text sitting ON the blue accent (#15AAF2). Dark base passes WCAG AAA (7.7:1);
+       white on #15AAF2 is 2.68:1 and fails WCAG AA. */
+    --text-inverse: #0B0F0E;
 
     /* Elevation scale (design system §1.1 — light). surface-3..6 must be
        DISTINCT from --bg-card/--border or hover + pressed states are invisible. */
@@ -41,22 +42,23 @@
   }
 
   .dark {
-    --bg: #0A0B0D;
-    --bg-elevated: #0F0F0F;
-    --bg-card: #141416;
-    --border: #1C1C1C;
+    /* Unified AthletePro dark surface ramp — aligned with apps/mobile/src/shared/theme/tokens.ts */
+    --bg: #0B0F0E;
+    --bg-elevated: #151B19;
+    --bg-card: #151B19;
+    --border: #242B28;
     --text: #FFFFFF;
     --text-secondary: #9CA3AF;
-    /* WCAG AA: text on #0A0B0D needs ≥4.5:1. #6B7280 = 3.5:1 (fail). #9CA3AF = 6.2:1 (pass). */
+    /* WCAG AA: text on #0B0F0E needs ≥4.5:1. #6B7280 = 3.5:1 (fail). #9CA3AF = 6.2:1 (pass). */
     --text-tertiary: #9CA3AF;
     --text-muted: #9CA3AF;
-    --text-inverse: #111214;
+    --text-inverse: #0B0F0E;
 
     /* Elevation scale (design system §1.1 — dark). */
-    --surface-3: #1A1A1C;
-    --surface-4: #1C1C1C;
-    --surface-5: #242426;
-    --surface-6: #2A2A2C;
+    --surface-3: #1C2320;
+    --surface-4: #222B27;
+    --surface-5: #2A3430;
+    --surface-6: #323E39;
   }
 
   * {

@@ -25,10 +25,9 @@ export function HomeIcon({ size = S, color = DefaultColor }: IconProps) {
 export function BarbellIcon({ size = S, color = DefaultColor }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x="1" y="9" width="22" height="6" rx="2" stroke={color} strokeWidth={2} />
-      <Rect x="5" y="6" width="2.5" height="12" rx="1" fill={color} />
-      <Rect x="16.5" y="6" width="2.5" height="12" rx="1" fill={color} />
-      <Rect x="9.5" y="16.5" width="5" height="3" rx="1" fill={color} />
+      <Path d="M2 12h20" stroke={color} strokeWidth={2} strokeLinecap="round" />
+      <Rect x="4.5" y="7" width="3" height="10" rx="1" stroke={color} strokeWidth={2} />
+      <Rect x="16.5" y="7" width="3" height="10" rx="1" stroke={color} strokeWidth={2} />
     </Svg>
   );
 }
@@ -89,7 +88,7 @@ export function MembershipIcon({ size = S, color = DefaultColor }: IconProps) {
 export function PlusIcon({ size = S, color = DefaultColor }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 5v14M5 12h14" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+      <Path d="M12 5v14M5 12h14" stroke={color} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -97,7 +96,7 @@ export function PlusIcon({ size = S, color = DefaultColor }: IconProps) {
 export function MinusIcon({ size = S, color = DefaultColor }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M5 12h14" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+      <Path d="M5 12h14" stroke={color} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -195,7 +194,7 @@ export function CloseIcon({ size = S, color = DefaultColor }: IconProps) {
 export function CheckIcon({ size = S, color = DefaultColor }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -450,7 +449,7 @@ export function DumbbellIcon({ size = S, color = DefaultColor }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M7 8v8M17 8v8M4 10v4M20 10v4" stroke={color} strokeWidth={2} strokeLinecap="round" />
-      <Path d="M7 12h10" stroke={color} strokeWidth={3.2} strokeLinecap="round" />
+      <Path d="M7 12h10" stroke={color} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }

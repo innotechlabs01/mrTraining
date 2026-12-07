@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { colors, layout, spacing, typography } from '../../../../shared/theme/tokens';
 import { ScreenHeader } from '../../../../shared/components/ui/ScreenHeader';
+import { Skeleton } from '../../../../shared/components/ui/Skeleton';
 import { PrimaryButton } from '../../../../shared/components/ui/PrimaryButton';
 import { supportApi } from '../../api';
 import type { SupportTicket, TicketMessage } from '../../types';
@@ -106,7 +107,7 @@ export function TicketChatScreen() {
       <SafeAreaView style={styles.container}>
         <ScreenHeader title="Ticket" onBack={() => navigation.goBack()} />
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <Skeleton.List rows={4} height={64} />
         </View>
       </SafeAreaView>
     );

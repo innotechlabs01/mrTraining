@@ -22,20 +22,12 @@ type Props = {
 };
 
 /** Equal-height grid of MetricCards. Loading → skeleton grid; empty → placeholder. */
-export function StatGrid({ metrics, cols = 2, loading = false, emptyPlaceholder }: Props) {
+export function StatGrid({ metrics, cols = 2, loading = false, empty = false, emptyPlaceholder }: Props) {
   if (loading) {
-    return (
-      <View style={styles.grid}>
-        {Array.from({ length: cols }).map((_, i) => (
-          <View key={i} style={{ flex: 1 }}>
-            <Skeleton.Block height={112} radius={16} />
-          </View>
-        ))}
-      </View>
-    );
+    return <Skeleton.Grid cols={cols} height={112} />;
   }
 
-  if (metrics.length === 0 && emptyPlaceholder) {
+  if ((empty || metrics.length === 0) && emptyPlaceholder) {
     return <>{emptyPlaceholder}</>;
   }
 

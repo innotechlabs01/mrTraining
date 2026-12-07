@@ -135,16 +135,17 @@ export default function MarketingLandingPage() {
   };
 
   return (
-    <div className="bg-[#0a0a0a] text-text-primary min-h-screen font-sans">
-      <nav className="fixed w-full z-50 bg-[#0a0a0a]/80 backdrop-blur-md border-b border-white/5">
+    <div className="bg-surface-0 text-text-primary min-h-screen font-body">
+      <nav className="fixed w-full z-50 bg-surface-0/85 backdrop-blur-md border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-brand-primary flex items-center justify-center text-white font-bold text-sm">
-                M
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-brand-primary/15 ring-1 ring-brand-primary/30 flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/images/icon/icon_mr_rp.png" alt="MR Training" className="h-5 w-5 object-contain" />
               </div>
-              <span className="text-xl font-bold text-white tracking-tight">
-                MR<span className="text-brand-primary">Training</span>
+              <span className="font-display text-lg font-extrabold uppercase tracking-wide text-text-primary">
+                MR <span className="text-brand-primary">Training</span>
               </span>
             </div>
             <div className="hidden md:flex items-center gap-6">
@@ -153,7 +154,7 @@ export default function MarketingLandingPage() {
                   key={link.name}
                   href={link.href}
                   onClick={() => scrollToSection(link.href.slice(1))}
-                  className="text-sm text-gray-400 hover:text-white transition-colors"
+                  className="text-sm text-text-secondary hover:text-text-primary transition-colors"
                 >
                   {link.name}
                 </a>
@@ -168,13 +169,13 @@ export default function MarketingLandingPage() {
                 <>
                   <Link
                     href="/sign-in"
-                    className="text-sm font-medium text-gray-300 hover:text-white px-3 py-2 rounded-md transition-colors"
+                    className="text-sm font-medium text-text-secondary hover:text-text-primary px-3 py-2 rounded-md transition-colors"
                   >
                     Iniciar sesión
                   </Link>
                   <Link
                     href="/sign-up?trial=true"
-                    className="flex h-10 items-center justify-center px-4 rounded-md bg-brand-primary text-white text-sm font-semibold hover:bg-brand-primary/90 transition-colors whitespace-nowrap shadow-sm shadow-brand-primary/20"
+                    className="flex h-10 items-center justify-center px-4 rounded-md bg-brand-primary text-text-inverse text-sm font-bold hover:bg-brand-primary-hover transition-colors whitespace-nowrap shadow-sm shadow-brand-primary/20"
                   >
                     Prueba gratis (7 días)
                   </Link>
@@ -205,17 +206,18 @@ export default function MarketingLandingPage() {
         </div>
       </section>
 
-      <footer className="py-12 px-4 sm:px-6 lg:px-8 border-t border-surface-6">
+      <footer className="py-12 px-4 sm:px-6 lg:px-8 border-t border-border">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-brand-primary flex items-center justify-center text-white font-bold text-xs">
-              M
+            <div className="w-6 h-6 rounded-md bg-brand-primary/15 ring-1 ring-brand-primary/30 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/icon/icon_mr_rp.png" alt="MR Training" className="h-4 w-4 object-contain" />
             </div>
-            <span className="text-sm font-bold text-white tracking-tight">
-              MR<span className="text-brand-primary">Training</span>
+            <span className="font-display text-sm font-extrabold uppercase tracking-wide text-text-primary">
+              MR <span className="text-brand-primary">Training</span>
             </span>
           </div>
-          <div className="text-xs text-gray-400">
+          <div className="text-xs text-text-secondary">
             © 2026 MR Training. Todos los derechos reservados.
           </div>
         </div>
@@ -258,6 +260,7 @@ function Cta({
     return (
       <button
         type="button"
+        disabled
         className={cn(
           'flex h-12 w-full items-center justify-center gap-2 rounded-md bg-surface-2 text-text-secondary cursor-not-allowed',
           className,
@@ -268,7 +271,7 @@ function Cta({
     );
   }
   return (
-    <a href={href} className={cn('flex h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-white text-sm font-medium hover:bg-brand-primary/90 transition-colors', className)}>
+    <a href={href} className={cn('flex h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-primary text-text-inverse text-sm font-bold hover:bg-brand-primary-hover transition-colors', className)}>
       {children}
     </a>
   );

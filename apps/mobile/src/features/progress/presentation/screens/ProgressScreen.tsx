@@ -27,6 +27,7 @@ import {
 } from "../../../../shared/components/icons";
 import { ScreenHeader } from "../../../../shared/components/ui/ScreenHeader";
 import { EmptyState } from "../../../../shared/components/ui/EmptyState";
+import { Skeleton } from "../../../../shared/components/ui/Skeleton";
 import {
   useAnalyticsSummary,
   usePerExerciseAnalytics,
@@ -66,13 +67,30 @@ const PERIODS = [
   { key: "year", label: t.rangeYear },
 ];
 
+const PERIOD_DAYS: Record<string, number> = {
+  week: 7,
+  month: 30,
+  year: 365,
+};
+
+function filterMetricsByPeriod(list: AthleteMetric[], period: string): AthleteMetric[] {
+  const days = PERIOD_DAYS[period] ?? 30;
+  const cutoff = Date.now() - days * 86_400_000;
+  const filtered = list.filter((m) => {
+    if (!m.metric_date) return true;
+    const ts = Date.parse(m.metric_date);
+    return Number.isNaN(ts) || ts >= cutoff;
+  });
+  return filtered.length > 0 ? filtered : list.slice(0, 5);
+}
+
 export function ProgressScreen() {
   const navigation = useNavigation<Nav>();
   const { user } = useUser();
   const athleteId = user?.id ?? "";
   const [period, setPeriod] = React.useState("week");
 
-  const { data: today, isLoading, refetch: refetchToday, isRefetching: refetchingToday } = useQuery({
+  const { data: today, isLoading, isError: todayError, refetch: refetchToday, isRefetching: refetchingToday } = useQuery({
     queryKey: ["athlete-today"],
     queryFn: async () => {
       const { data } = await apiClient.get("/athlete/today");
@@ -81,7 +99,7 @@ export function ProgressScreen() {
     staleTime: 60_000,
   });
 
-  const { data: metrics, isLoading: metricsLoading, refetch: refetchMetrics, isRefetching: refetchingMetrics } = useQuery({
+  const { data: metrics, isLoading: metricsLoading, isError: metricsError, refetch: refetchMetrics, isRefetching: refetchingMetrics } = useQuery({
     queryKey: ["athlete-metrics", athleteId],
     queryFn: async () => {
       const { data } = await apiClient.get(`/athletes/${athleteId}/metrics`);
@@ -94,6 +112,11 @@ export function ProgressScreen() {
     enabled: athleteId.length > 0,
     staleTime: 60_000,
   });
+
+  const visibleMetrics = React.useMemo(
+    () => filterMetricsByPeriod(metrics ?? [], period),
+    [metrics, period],
+  );
 
   const { data: analyticsSummary } = useAnalyticsSummary();
   const { data: exerciseAnalytics } = usePerExerciseAnalytics();
@@ -144,23 +167,37 @@ export function ProgressScreen() {
 
         {/* Athlete metrics from Go API /athletes/:id/metrics */}
         {metricsLoading ? (
-          <View style={styles.metricRowPlaceholder} />
-        ) : (metrics ?? []).length > 0 ? (
+          <Skeleton.Grid cols={3} height={88} />
+        ) : metricsError || todayError ? (
+          <EmptyState
+            variant="error"
+            onRetry={() => {
+              void refetchToday();
+              void refetchMetrics();
+            }}
+          />
+        ) : visibleMetrics.length > 0 ? (
           <>
             <SectionHeader
               title={t.metricsTab}
               icon={<ChartBarIcon size={18} color={colors.textSecondary} />}
             />
-            <View style={styles.statsRow}>
-              {(metrics ?? []).map((m) => (
-                <View key={m.metric_date ?? ""} style={styles.statCard}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.metricsScroll}
+            >
+              {visibleMetrics.map((m, idx) => (
+                <View key={`${m.metric_date ?? "m"}-${idx}`} style={styles.metricTile}>
                   <Text style={styles.statValue}>
                     {m.weight_kg != null ? `${m.weight_kg} kg` : "—"}
                   </Text>
-                  <Text style={styles.statLabel}>{t.weight}</Text>
+                  <Text style={styles.statLabel}>
+                    {m.metric_date ? m.metric_date.slice(5, 10) : t.weight}
+                  </Text>
                 </View>
               ))}
-            </View>
+            </ScrollView>
           </>
         ) : (
           <EmptyState
@@ -269,8 +306,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...shadows.sm,
   },
-  content: { padding: layout.pagePadding, paddingBottom: 48, gap: spacing.md },
-  metricRowPlaceholder: { height: 88 },
+  content: { padding: layout.pagePadding, paddingBottom: spacing.xl, gap: spacing.md },
+  metricsScroll: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  metricTile: {
+    minWidth: 112,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
   statsRow: {
     flexDirection: "row",
     gap: spacing.sm,

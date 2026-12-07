@@ -1,7 +1,8 @@
 import React, { useCallback } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { colors, radius, spacing, typography } from '../../theme/tokens';
+import { AnimatedPressable } from './AnimatedPressable';
 
 export type CalendarDay = {
   key: string; // 'YYYY-MM-DD'
@@ -27,12 +28,17 @@ export function DayStrip({ days, selectedKey, onSelect, onEndReached }: Props) {
       const selected = item.key === selectedKey;
       const hasEvents = item.eventCount > 0;
       return (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityState={{ selected }}
           accessibilityLabel={`${item.weekday} ${item.dayNumber} ${item.month}, ${item.eventCount} eventos`}
+          haptic="selection"
           onPress={() => onSelect(item.key)}
-          style={[styles.chip, selected && styles.chipSelected]}
+          style={({ pressed }) => [
+            styles.chip,
+            !selected && pressed && styles.chipPressed,
+            selected && styles.chipSelected,
+          ]}
         >
           <Text style={[styles.weekday, selected && styles.weekdaySelected]}>
             {item.isToday ? 'Hoy' : item.weekday}
@@ -45,10 +51,10 @@ export function DayStrip({ days, selectedKey, onSelect, onEndReached }: Props) {
                 <Text style={[styles.count, selected && styles.countSelected]}>{item.eventCount}</Text>
               </>
             ) : (
-              <Text style={styles.noEvents}>·</Text>
+              <Text style={styles.noEvents} importantForAccessibility="no">·</Text>
             )}
           </View>
-        </Pressable>
+        </AnimatedPressable>
       );
     },
     [selectedKey, onSelect],
@@ -84,13 +90,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     width: CHIP_WIDTH,
   },
+  chipPressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
   chipSelected: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
   weekday: { ...typography.caption, color: colors.textSecondary },
   weekdaySelected: { color: colors.base },
-  number: { ...typography.bodyStrong, fontSize: 18, color: colors.text, marginVertical: 2 },
+  number: { ...typography.bodyStrong, fontSize: 18, color: colors.text, marginVertical: 2, fontVariant: ['tabular-nums'] },
   numberSelected: { color: colors.base },
   eventsRow: {
     alignItems: 'center',
@@ -110,6 +119,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 9,
     lineHeight: 12,
+    fontVariant: ['tabular-nums'],
   },
   countSelected: { color: colors.base },
   noEvents: { ...typography.caption, color: colors.border },

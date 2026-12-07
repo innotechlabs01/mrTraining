@@ -1,12 +1,14 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withDelay,
   interpolate,
   Easing,
+  ReduceMotion,
+  runOnJS,
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated/lib/typescript/commonTypes';
 import { colors } from '../../theme/tokens';
@@ -16,16 +18,16 @@ type Props = {
   onComplete?: () => void;
 };
 
-const PARTICLE_COUNT = 10;
+const PARTICLE_COUNT = 12;
 const ANIMATION_DURATION = 1500;
 
 function getParticleConfigs(count: number) {
   return Array.from({ length: count }, (_, i) => ({
     id: i,
-    angle: (i * 360) / count + Math.random() * 30,
-    distance: 60 + Math.random() * 40,
-    size: 4 + Math.random() * 4,
-    delay: Math.random() * 200,
+    angle: (i * 360) / count + ((i % 3) * 8 - 8),
+    distance: 64 + (i % 4) * 14,
+    size: 5 + (i % 3) * 2,
+    delayFrac: (i % 4) * 0.04,
   }));
 }
 
@@ -36,20 +38,25 @@ export function PRCelebrationAnimation({ visible, onComplete }: Props) {
 
   useEffect(() => {
     if (visible) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       progress.value = 0;
       progress.value = withTiming(
         1,
-        { duration: ANIMATION_DURATION, easing: Easing.out(Easing.cubic) },
+        {
+          duration: ANIMATION_DURATION,
+          easing: Easing.out(Easing.cubic),
+          reduceMotion: ReduceMotion.System,
+        },
         (finished) => {
           if (finished && onComplete) {
-            onComplete();
+            runOnJS(onComplete)();
           }
         },
       );
     } else {
       progress.value = 0;
     }
-  }, [visible]);
+  }, [visible, onComplete, progress]);
 
   if (!visible) return null;
 
@@ -62,7 +69,7 @@ export function PRCelebrationAnimation({ visible, onComplete }: Props) {
           angle={particle.angle}
           distance={particle.distance}
           size={particle.size}
-          delay={particle.delay}
+          delayFrac={particle.delayFrac}
         />
       ))}
     </View>
@@ -74,17 +81,18 @@ type ParticleProps = {
   angle: number;
   distance: number;
   size: number;
-  delay: number;
+  delayFrac: number;
 };
 
-function Particle({ progress, angle, distance, size, delay }: ParticleProps) {
+function Particle({ progress, angle, distance, size, delayFrac }: ParticleProps) {
   const animatedStyle = useAnimatedStyle(() => {
-    const delayedProgress = withDelay(delay, progress.value);
+    const raw = (progress.value - delayFrac) / Math.max(0.01, 1 - delayFrac);
+    const t = Math.min(1, Math.max(0, raw));
     const rad = (angle * Math.PI) / 180;
-    const x = Math.cos(rad) * distance * delayedProgress;
-    const y = Math.sin(rad) * distance * delayedProgress - 20 * delayedProgress;
-    const opacity = interpolate(delayedProgress, [0, 0.3, 1], [0, 1, 0], 'clamp');
-    const scale = interpolate(delayedProgress, [0, 0.2, 1], [0.5, 1.2, 0.3], 'clamp');
+    const x = Math.cos(rad) * distance * t;
+    const y = Math.sin(rad) * distance * t - 20 * t;
+    const opacity = interpolate(t, [0, 0.25, 1], [0, 1, 0], 'clamp');
+    const scale = interpolate(t, [0, 0.2, 1], [0.5, 1.25, 0.3], 'clamp');
 
     return {
       transform: [{ translateX: x }, { translateY: y }, { scale }],

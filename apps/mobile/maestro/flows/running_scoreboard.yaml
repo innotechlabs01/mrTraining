@@ -1,0 +1,15 @@
+appId: com.innotechlabssas.mrtraining.qa
+name: Athlete running scoreboard smoke flow
+tags:
+  - mobile
+  - running
+  - e2e
+---
+- tapOn:
+    text: "Entreno|Historial"
+- extendedWaitUntil:
+    visible: "Entrenos de Running|Grabar carrera con GPS"
+    timeout: 15000
+- tapOn:
+    text: "Entrenos de Running"
+- takeScreenshot: running_workouts_list

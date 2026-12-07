@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
-  Flame,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -49,31 +48,32 @@ export function FitFlowSidebar({
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#26262B] bg-[#0F0F12] text-white transition-[width] duration-300 ease-out lg:flex',
+        'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-border bg-surface-0 text-text-primary transition-[width] duration-300 ease-out lg:flex',
         collapsed ? 'w-[72px]' : 'w-[260px]'
       )}
     >
       {/* Brand Logo Header */}
       <div
         className={cn(
-          'flex h-16 shrink-0 items-center border-b border-[#26262B] px-5',
+          'flex h-16 shrink-0 items-center border-b border-border px-5',
           collapsed ? 'justify-center px-0' : 'justify-between'
         )}
       >
         <Link
           href="/admin/dashboard"
           className="flex items-center gap-2.5 overflow-hidden group"
-          title="FitFlow Super Admin"
+          title="MR Training Super Admin"
         >
           {/* Logo Icon */}
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#E07A3D] to-[#F97316] text-white shadow-md shadow-[#E07A3D]/20">
-            <Flame size={20} className="fill-white" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-primary/15 ring-1 ring-brand-primary/30 shadow-md shadow-brand-primary/10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/icon/icon_mr_rp.png" alt="MR Training" className="h-6 w-6 object-contain" />
           </div>
 
           {!collapsed && (
             <div className="flex items-center gap-1">
-              <span className="text-xl font-black tracking-tight text-white group-hover:text-[#E07A3D] transition-colors">
-                Fit<span className="text-[#E07A3D]">flow</span>
+              <span className="font-display text-base font-extrabold uppercase tracking-wide text-text-primary group-hover:text-brand-primary transition-colors">
+                MR <span className="text-brand-primary">Training</span>
               </span>
             </div>
           )}
@@ -98,15 +98,15 @@ export function FitFlowSidebar({
                 'group relative flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all duration-150',
                 collapsed && 'justify-center px-0',
                 isActive
-                  ? 'bg-[#2A1D17] text-white font-bold'
-                  : 'text-[#8E8E93] hover:bg-[#1A1A1F] hover:text-[#D1D1D6]'
+                  ? 'bg-brand-primary/15 text-text-primary font-bold ring-1 ring-brand-primary/20'
+                  : 'text-text-secondary hover:bg-surface-3 hover:text-text-primary'
               )}
             >
               {/* Left active border indicator */}
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-[#E07A3D]"
+                  className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-brand-primary"
                 />
               )}
 
@@ -114,7 +114,7 @@ export function FitFlowSidebar({
                 size={18}
                 className={cn(
                   'shrink-0 transition-colors',
-                  isActive ? 'text-[#E07A3D]' : 'text-[#8E8E93] group-hover:text-white'
+                  isActive ? 'text-brand-primary' : 'text-text-secondary group-hover:text-text-primary'
                 )}
               />
 
@@ -124,8 +124,8 @@ export function FitFlowSidebar({
                   {item.badge ? (
                     <span
                       className={cn(
-                        'ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-white',
-                        item.badgeColor || 'bg-[#26262B]'
+                        'ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-text-primary',
+                        item.badgeColor || 'bg-surface-3'
                       )}
                     >
                       {item.badge}
@@ -139,27 +139,27 @@ export function FitFlowSidebar({
       </nav>
 
       {/* Bottom Sticky Section */}
-      <div className="shrink-0 border-t border-[#26262B] p-3">
+      <div className="shrink-0 border-t border-border p-3">
         {/* Log Out & Collapse controls */}
         <div className="flex items-center justify-between gap-1 pt-1">
           <button
             type="button"
             onClick={onSignOut}
             className={cn(
-              'flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#8E8E93] hover:bg-[#1A1A1F] hover:text-white transition-colors',
+              'flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-text-secondary hover:bg-surface-3 hover:text-text-primary transition-colors',
               collapsed && 'justify-center px-0'
             )}
-            title="Log Out"
+            title="Cerrar sesión"
           >
             <LogOut size={16} />
-            {!collapsed && <span>Log Out</span>}
+            {!collapsed && <span>Cerrar sesión</span>}
           </button>
 
           <button
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#8E8E93] hover:bg-[#1A1A1F] hover:text-white transition-colors"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-3 hover:text-text-primary transition-colors"
           >
             {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>

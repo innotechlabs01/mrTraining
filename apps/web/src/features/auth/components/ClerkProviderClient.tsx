@@ -57,14 +57,14 @@ export function ClerkProviderClient({ children }: { children: React.ReactNode })
       telemetry={{ disabled: true }}
       appearance={{
         variables: {
-          colorPrimary: '#FF6B00',
-          colorBackground: '#0A0B0D',
+          colorPrimary: '#15AAF2',
+          colorBackground: '#0B0F0E',
           colorText: '#FFFFFF',
           colorTextSecondary: '#9CA3AF',
-          colorInputBackground: '#141416',
+          colorInputBackground: '#151B19',
           colorInputText: '#FFFFFF',
           borderRadius: '8px',
-          fontFamily: 'Inter, system-ui, sans-serif',
+          fontFamily: 'var(--font-body), Inter, system-ui, sans-serif',
         },
       }}
     >

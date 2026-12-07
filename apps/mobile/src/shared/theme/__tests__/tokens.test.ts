@@ -25,7 +25,8 @@ describe('tokens', () => {
     expect(typography.title.fontSize).toBe(20);
     expect(typography.body.fontSize).toBe(16);
     expect(typography.label.fontSize).toBe(13);
-    expect(typography.label.letterSpacing).toBe(0.08);
+    expect(typography.label.letterSpacing).toBe(1.0);
+    expect(typography.statsNumber.fontVariant).toEqual(['tabular-nums']);
   });
 
   it('references only fonts loaded by fonts.ts', () => {
@@ -36,8 +37,8 @@ describe('tokens', () => {
   });
 
   it('exposes shadow presets', () => {
-    expect(shadows.sm).toMatchObject({ shadowOpacity: 0.15, elevation: 2 });
-    expect(shadows.md).toMatchObject({ shadowOpacity: 0.25, elevation: 6 });
+    expect(shadows.sm).toMatchObject({ shadowOpacity: 0.15, elevation: 2, shadowOffset: { width: 0, height: 2 } });
+    expect(shadows.md).toMatchObject({ shadowOpacity: 0.25, elevation: 6, shadowOffset: { width: 0, height: 4 } });
     expect(Object.keys(shadows.sm)).toContain('shadowColor');
   });
 

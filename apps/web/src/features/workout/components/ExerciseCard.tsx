@@ -26,7 +26,7 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
 }
 
 const MUSCLE_COLORS: Record<string, string> = {
-  chest: '#FF6B00',
+  chest: '#15AAF2',
   back: '#0066FF',
   shoulders: '#00C853',
   biceps: '#FF3D00',
@@ -70,7 +70,7 @@ export function ExerciseCard({
       animate={{ opacity: 1, y: 0 }}
       className={cn(
         'group relative rounded-lg border border-[#2A2A2C] bg-[#1A1A1C] transition-all duration-200',
-        isSelectable && selected && 'ring-2 ring-[#FF6B00] border-[#FF6B00]',
+        isSelectable && selected && 'ring-2 ring-[#15AAF2] border-[#15AAF2]',
         isSelectable && 'cursor-pointer hover:border-[#242426]',
         !isSelectable && 'hover:border-[#242426] hover:shadow-md',
         className
@@ -159,7 +159,7 @@ export function ExerciseCard({
                 {EQUIPMENT_LABELS[exercise.equipment] || exercise.equipment}
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#15AAF2]" />
                 {CATEGORY_LABELS[exercise.category] || exercise.category}
               </span>
             </div>
@@ -175,7 +175,7 @@ export function ExerciseCard({
                   e.stopPropagation()
                   onAdd(exercise)
                 }}
-                className="p-1.5 rounded-md bg-[#FF6B00] text-[#0A0B0D] hover:bg-[#FF6B00]/90 transition-colors"
+                className="p-1.5 rounded-md bg-[#15AAF2] text-[#0A0B0D] hover:bg-[#15AAF2]/90 transition-colors"
                 aria-label="Add exercise to workout"
               >
                 <Plus className="w-4 h-4" />

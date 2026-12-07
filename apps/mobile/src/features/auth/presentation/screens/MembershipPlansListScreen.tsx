@@ -8,6 +8,7 @@ import { useFirebaseAuth } from '../../hooks/useFirebaseAuth';
 import { colors, radius, spacing } from '../../../../shared/theme/tokens';
 import { ScreenHeader } from '../../../../shared/components/ui/ScreenHeader';
 import { PrimaryButton } from '../../../../shared/components/ui/PrimaryButton';
+import { Skeleton } from '../../../../shared/components/ui/Skeleton';
 
 export function MembershipPlansListScreen({ navigation }: any) {
   const { user } = useFirebaseAuth();
@@ -43,8 +44,7 @@ export function MembershipPlansListScreen({ navigation }: any) {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>{'Cargando planes...'}</Text>
+        <Skeleton.Screen />
       </View>
     );
   }

@@ -27,7 +27,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
       onClick={handleComplete}
     >
       <div className="fixed inset-0 bg-gradient-to-b from-surface-1 via-surface-0 to-surface-0" />
-      <div className="fixed inset-0 opacity-[0.04] bg-[radial-gradient(ellipse_at_center,_#FF6B00,_transparent_60%)]" />
+      <div className="fixed inset-0 opacity-[0.06] bg-[radial-gradient(ellipse_at_center,_#15AAF2,_transparent_60%)]" />
 
       <div className="relative z-10 flex flex-col items-center gap-6">
         <motion.div
@@ -55,7 +55,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
           transition={{ duration: 0.5, delay: 0.4, ease: 'easeOut' }}
           className="text-body-sm text-text-secondary"
         >
-          Your Journey Begins Here
+          Entrena con precisión. Rinde al máximo.
         </motion.p>
       </div>
     </motion.div>

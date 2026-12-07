@@ -25,9 +25,9 @@ export function RestTimer({ remaining, total, cueText }: RestTimerProps) {
       exit={{ opacity: 0, y: -10 }}
       className="rounded-3xl border border-white/5 bg-surface-1 p-6"
     >
-      <div className="flex items-center gap-2 text-orange-400">
+      <div className="flex items-center gap-2 text-brand-primary">
         <Coffee className="h-4 w-4" />
-        <span className="text-xs font-semibold uppercase tracking-wider">Rest</span>
+        <span className="text-xs font-semibold uppercase tracking-wider">Descanso</span>
       </div>
 
       <div className="relative mx-auto my-4 flex h-36 w-36 items-center justify-center">
@@ -35,7 +35,7 @@ export function RestTimer({ remaining, total, cueText }: RestTimerProps) {
           <circle cx="64" cy="64" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
           <motion.circle
             cx="64" cy="64" r={RADIUS} fill="none"
-            stroke="#FF6B00" strokeWidth="8" strokeLinecap="round"
+            stroke="#15AAF2" strokeWidth="8" strokeLinecap="round"
             strokeDasharray={CIRCUMFERENCE}
             animate={{ strokeDashoffset: CIRCUMFERENCE * (1 - progress) }}
             transition={{ duration: 0.5, ease: 'linear' }}

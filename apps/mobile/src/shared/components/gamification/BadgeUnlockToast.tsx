@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -7,7 +8,7 @@ import Animated, {
   withDelay,
   runOnJS,
 } from 'react-native-reanimated';
-import { colors, radius, spacing, typography } from '../../theme/tokens';
+import { colors, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { TrophyIcon } from '../icons';
 
 type Props = {
@@ -20,6 +21,7 @@ const DISMISS_DELAY = 3000;
 const SPRING_CONFIG = { damping: 12, stiffness: 120 };
 
 export function BadgeUnlockToast({ badgeName, visible, onDismiss }: Props) {
+  const insets = useSafeAreaInsets();
   const translateY = useSharedValue(-100);
   const opacity = useSharedValue(0);
 
@@ -56,7 +58,7 @@ export function BadgeUnlockToast({ badgeName, visible, onDismiss }: Props) {
   return (
     <Animated.View
       testID="badge-unlock-toast"
-      style={[styles.container, animatedStyle]}
+      style={[styles.container, { top: Math.max(insets.top, 16) + spacing.sm }, animatedStyle]}
       accessibilityRole="alert"
       accessibilityLabel={`Logro desbloqueado: ${badgeName}`}
     >
@@ -83,7 +85,6 @@ export function showBadgeUnlockToast(badgeName: string): {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 60,
     left: spacing.md,
     right: spacing.md,
     flexDirection: 'row',
@@ -96,7 +97,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderRightWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderTopColor: colors.border,
+    borderRightColor: colors.border,
+    borderBottomColor: colors.border,
     minHeight: 64,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
@@ -106,7 +109,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: `${colors.primary}22`,
+    backgroundColor: withAlpha(colors.primary, 0.14),
     alignItems: 'center',
     justifyContent: 'center',
   },
