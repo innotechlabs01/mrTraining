@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.0.6] - 06-12-2026
 
 ### Changed
-- [in] Bump versión unificada `0.0.5`→`0.0.6` (regla versionado): mobile (`app.json`, `package.json`, `package-lock`, `package.json` + `app.json` Expo), web (`package.json` + `/api/health`), API Go (`cmd/api`, `cmd/worker`). Fix `pnpm-lock.yaml` out-of-date (`@libsql/client` removed) vía `pnpm install`. — @frg (PR pending)
+- [in] Bump versión unificada `0.0.5`→`0.0.6` (regla versionado): mobile (`app.json`, `package.json`, `package-lock`, `package.json` + `app.json` Expo), web (`package.json` + `/api/health`), API Go (`cmd/api`, `cmd/worker`). Fix `pnpm-lock.yaml` out-of-date re `@libsql/client@^0.17.4` vía `pnpm install`; `frozen-lockfile` verificado. — @frg (PR pending)
 
 ## [0.0.5] - 30-11-2026
 
