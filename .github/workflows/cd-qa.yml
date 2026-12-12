@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  packages: write
 
 env:
   GCP_REGION: us-central1
@@ -90,11 +91,22 @@ jobs:
           fi
           echo "version=${RELEASE_VERSION}" >> "$GITHUB_OUTPUT"
 
+      - name: Configure Docker for GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       - name: Build and push API image
         working-directory: apps/api
         run: |
-          docker build --build-arg APP_VERSION="${{ steps.release.outputs.version }}" -t "${IMAGE}" .
+          GHCR_IMAGE="ghcr.io/innotechlabs01/mr-training-api"
+          docker build \
+            --build-arg APP_VERSION="${{ steps.release.outputs.version }}" \
+            -t "${IMAGE}" \
+            -t "${GHCR_IMAGE}:qa" \
+            -t "${GHCR_IMAGE}:${{ github.sha }}" \
+            .
           docker push "${IMAGE}"
+          docker push "${GHCR_IMAGE}:qa"
+          docker push "${GHCR_IMAGE}:${{ github.sha }}"
 
       # --- Despliegue a Cloud Run QA -----------------------------------
       # Usa Google Secret Manager (--set-secrets) con el SA cloud-run-api + Infisical remoto (https://secrets.innotechlabssas.lat).
