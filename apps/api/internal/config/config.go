@@ -109,13 +109,22 @@ type Config struct {
 	R2MaxVideoBytes        int64  // R2_MAX_VIDEO_BYTES (default 100MB)
 }
 
+// loadEnvFiles loads environment variables from ENV_FILE when set, or falls back
+// to local .env files (ignored if missing in Docker/CI).
+func loadEnvFiles() {
+	if envFile := strings.TrimSpace(os.Getenv("ENV_FILE")); envFile != "" {
+		_ = godotenv.Overload(envFile)
+		return
+	}
+	_ = godotenv.Load()
+	_ = godotenv.Load("config/.env.local")
+}
+
 // Load reads configuration from environment variables and .env file.
 // It applies default values for optional fields and validates required fields
 // based on the application environment.
 func Load() (*Config, error) {
-	// Attempt to load .env file; ignore if missing (Docker, CI)
-	_ = godotenv.Load()
-	_ = godotenv.Load("config/.env.local")
+	loadEnvFiles()
 
 	cfg := &Config{
 		AppEnv:  getEnv("APP_ENV", "development"),
@@ -205,8 +214,7 @@ func Load() (*Config, error) {
 // CLI tools that only need database access (e.g. cmd/migrate) use this instead
 // of Load so they don't require unrelated production variables.
 func DatabaseConnection() (url string) {
-	_ = godotenv.Load()
-	_ = godotenv.Load("config/.env.local")
+	loadEnvFiles()
 	return getEnv("DATABASE_URL", "")
 }
 

@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [mo] T-001.18: refresh/session Firebase. `getIdToken(user)` fresco por request en `setupAuthInterceptor` (sin caché propia); `getIdToken(user, true)` forceRefresh al volver a foreground (`AppStateRefresh` → `AppState` `active`, extraído de `navigation/App`); restauración de sesión vía `onAuthStateChanged` (`FirebaseAuthProvider`); **ID token nunca se persiste en MMKV** (Firebase SDK persiste la sesión); `updatePassword` verifica `auth/requires-recent-login`: reautentica con `reauthenticateWithCredential(EmailAuthProvider.credential(email, currentPassword))` antes de `updatePassword` cuando hay `currentPassword` y envuelve el error en `RequiresRecentLoginError` (`code=auth/requires-recent-login`, no se reintenta `updatePassword` si la reautenticación falla); en retry por HTTP 401 el api client usa `getIdToken(user, true)` forceRefresh una sola vez. Nuevo `infrastructure/auth/updatePassword.ts`, `infrastructure/auth/AppStateRefresh.tsx`. `tsc` + Jest verdes; **no runtime-verified**. — @dev-react-native (PR pending)
 - [db] Migration `441_user_identities_rls.sql`: enables Row Level Security on `user_identities`, grants `SELECT, INSERT, UPDATE, DELETE` to `mr_training_app`, adds per-user RLS policy (own row via `app.current_user_id`, app role for provisioning, admin/system roles) — @frg (PR pending)
 
+## [0.0.7] - 11-12-2026
+
+### Changed
+- [in] Migración del despliegue QA del API a `k8s-gitops`: `.github/workflows/cd-qa.yml` publica la imagen en GHCR (`ghcr.io/innotechlabs01/mr-training-api:qa` y `:<sha>`) manteniendo migraciones de Supabase QA y removiendo pasos de GCP/Cloud Run; `apps/api/internal/config` soporta `ENV_FILE` para inyección de secretos desde Vault; bump unificado `0.0.6`→`0.0.7`. — @frg (PR #79)
+
 ## [0.0.6] - 06-12-2026
 
 ### Changed
