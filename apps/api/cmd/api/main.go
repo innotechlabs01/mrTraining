@@ -44,7 +44,7 @@ import (
 )
 
 // Version is set at build time via ldflags.
-var Version = "0.0.6"
+var Version = "0.0.7"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

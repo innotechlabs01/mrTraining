@@ -106,3 +106,28 @@ func TestLoad_TrafficParsing(t *testing.T) {
 		t.Errorf("RateLimitWindowSec = %d, want fallback 60 for invalid input", cfg.RateLimitWindowSec)
 	}
 }
+
+// TestLoad_EnvFile verifies that ENV_FILE loads variables from an explicit path
+// (e.g., /vault/secrets/environment.env in Kubernetes).
+func TestLoad_EnvFile(t *testing.T) {
+	clearEnv(t, configEnvKeys...)
+	t.Setenv("APP_ENV", "qa")
+
+	envPath := t.TempDir() + "/environment.env"
+	content := "DATABASE_URL=\"postgresql://user:pass@localhost:5432/mr_training\"\nAPP_PORT=\"8080\"\n"
+	if err := os.WriteFile(envPath, []byte(content), 0o600); err != nil {
+		t.Fatalf("WriteFile() unexpected error: %v", err)
+	}
+	t.Setenv("ENV_FILE", envPath)
+
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.DatabaseURL != "postgresql://user:pass@localhost:5432/mr_training" {
+		t.Errorf("DatabaseURL = %q, want value from ENV_FILE", cfg.DatabaseURL)
+	}
+	if cfg.AppPort != "8080" {
+		t.Errorf("AppPort = %q, want 8080 from ENV_FILE", cfg.AppPort)
+	}
+}
